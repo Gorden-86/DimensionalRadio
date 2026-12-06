@@ -37,7 +37,7 @@ Lively Wallpaper 后端已经移除，项目不再通过命令行调用 Lively�
 
 | 项目 | 许可证 | 说明 |
 |---|---|---|
-| [AF Media Bar](https://github.com/af-desktop/AF-Media-Bar) | MIT | 标题清洗规则（译名后缀识别、版本词保护、多歌手分隔）与繁简转换的用法参考了该项目，这部分是重写。<br>**网易云 / 酷狗的进程内存读取是直接移植的**：`ProcessMemory`、`MemoryPatternScanner`、`PeBuildFingerprint`、`ProcessIdentity`、`NetEase`、`KuGou` 及其构建表，去掉了歌词与来源仲裁部分。详见 `docs/af-media-bar-reuse.md`。 |
+| [AF Media Bar](https://github.com/af-desktop/AF-Media-Bar) | MIT | 标题清洗规则的部分用法参考了该项目，这部分是重写。<br>**网易云 / 酷狗的进程内存读取是直接移植的**：`ProcessMemory`、`MemoryPatternScanner`、`PeBuildFingerprint`、`ProcessIdentity`、`NetEase`、`KuGou` 及其构建表，去掉了歌词与来源仲裁部分。详见 `docs/af-media-bar-reuse.md`。 |
 | [am-lyrics](https://github.com/binimum/am-lyrics) | MPL-2.0 | 歌词面板的逐字推进、弹簧、间奏呼吸和行间布局参考了该项目；代码按 WPF 重写，没有复制源文件。详见 `docs/reference-projects.md`。 |
 | [nons-adapter-bilibili](https://github.com/Miaoyww/nons-adapter-bilibili) | MIT | B 站搜索、WBI 签名和下载协议对照了 `src/api.rs` / `src/wbi.rs`，只保留壁纸需要的最小接口。 |
 | [Kxnrl/NetEase-Cloud-Music-DiscordRPC](https://github.com/Kxnrl/NetEase-Cloud-Music-DiscordRPC) | MIT | 上述内存读取代码的上游（AF 的 `Memory.cs` / `NetEase.cs` 注明改自该项目）。 |
