@@ -1,0 +1,35 @@
+name: Bug 反馈
+description: 报告程序异常、壁纸挂载问题或插件加载错误
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: app-version
+    attributes:
+      label: 次元电台版本
+      placeholder: 例如 v1.0.1
+    validations:
+      required: true
+
+  - type: input
+    id: os-version
+    attributes:
+      label: Windows 系统版本
+      placeholder: 例如 Windows 11 24H2 / Windows 10 22H2
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述与复现步骤
+      placeholder: 描述发生了什么、预期结果，以及触发步骤…
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志（可选，推荐附上）
+      description: 位于 %LocalAppData%\DimensionalRadio\logs\，粘贴当天日志末尾关键片段即可（注意隐藏个人敏感信息）
+      render: text
