@@ -328,7 +328,7 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
             Filter = EditSceneType switch
             {
                 SceneResourceType.Web => "网页|*.html;*.htm|所有文件|*.*",
-                SceneResourceType.Image => "图片|*.jpg;*.jpeg;*.png;*.webp;*.bmp|所有文件|*.*",
+                SceneResourceType.Image => "图片 / GIF|*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif|所有文件|*.*",
                 _ => "视频|*.mp4;*.webm;*.mkv;*.mov;*.avi|所有文件|*.*"
             }
         };

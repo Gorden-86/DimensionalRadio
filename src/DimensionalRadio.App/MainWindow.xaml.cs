@@ -253,7 +253,7 @@ public partial class MainWindow : Window
 
         var ext = Path.GetExtension(first).ToLowerInvariant();
         return ext is ".mp4" or ".webm" or ".mkv" or ".mov" or ".avi"
-            or ".jpg" or ".jpeg" or ".png" or ".webp" or ".bmp"
+            or ".jpg" or ".jpeg" or ".png" or ".webp" or ".bmp" or ".gif"
             or ".html" or ".htm"
             ? first
             : null;
@@ -263,7 +263,7 @@ public partial class MainWindow : Window
         Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".html" or ".htm" => SceneResourceType.Web,
-            ".jpg" or ".jpeg" or ".png" or ".webp" or ".bmp" => SceneResourceType.Image,
+            ".jpg" or ".jpeg" or ".png" or ".webp" or ".bmp" or ".gif" => SceneResourceType.Image,
             _ => SceneResourceType.Video
         };
 

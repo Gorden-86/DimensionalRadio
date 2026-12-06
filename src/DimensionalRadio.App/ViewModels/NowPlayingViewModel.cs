@@ -215,7 +215,7 @@ public partial class NowPlayingViewModel : ObservableObject, IRefreshable
         var dialog = new OpenFileDialog
         {
             Title = "给这首歌选一张壁纸",
-            Filter = "视频|*.mp4;*.webm;*.mkv;*.mov;*.avi|图片|*.jpg;*.jpeg;*.png;*.webp;*.bmp|网页|*.html;*.htm|所有文件|*.*"
+            Filter = "视频|*.mp4;*.webm;*.mkv;*.mov;*.avi|图片 / GIF|*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif|网页|*.html;*.htm|所有文件|*.*"
         };
 
         if (dialog.ShowDialog() != true) return;
@@ -312,7 +312,7 @@ public partial class NowPlayingViewModel : ObservableObject, IRefreshable
         var extension = Path.GetExtension(path).ToLowerInvariant();
 
         if (extension is ".html" or ".htm") return SceneResourceType.Web;
-        if (extension is ".jpg" or ".jpeg" or ".png" or ".webp" or ".bmp") return SceneResourceType.Image;
+        if (extension is ".jpg" or ".jpeg" or ".png" or ".webp" or ".bmp" or ".gif") return SceneResourceType.Image;
 
         return SceneResourceType.Video;
     }

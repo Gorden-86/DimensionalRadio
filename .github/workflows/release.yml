@@ -61,9 +61,15 @@ jobs:
         run: dotnet test tests/DimensionalRadio.Core.Tests/DimensionalRadio.Core.Tests.csproj -c Release -m:1 -nodeReuse:false
 
       - name: Publish Release binaries
+        shell: pwsh
         run: |
-          dotnet publish src/DimensionalRadio.App/DimensionalRadio.App.csproj -c Release -o dist/publish -p:Version=${{ env.APP_VERSION }} -m:1 -nodeReuse:false
+          dotnet publish src/DimensionalRadio.App/DimensionalRadio.App.csproj -c Release -o dist/publish -p:AppVersion=${{ env.APP_VERSION }} -m:1 -nodeReuse:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem dist/publish -Recurse -Filter *.pdb | Remove-Item -Force -ErrorAction SilentlyContinue
+          # 强校验插件契约 DLL 版本未被主程序版本号覆盖
+          $absVer = [System.Reflection.AssemblyName]::GetAssemblyName((Resolve-Path "dist/publish/DimensionalRadio.Plugin.Abstractions.dll")).Version.ToString()
+          Write-Host "Published Abstractions AssemblyVersion: $absVer"
+          if ($absVer -eq "$($env:APP_VERSION).0") { throw "DimensionalRadio.Plugin.Abstractions.dll version was overwritten to $absVer!" }
 
       - name: Package portable ZIP
         shell: pwsh

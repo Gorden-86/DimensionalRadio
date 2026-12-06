@@ -1,9 +1,9 @@
-; 次元电台（Dimensional Radio）Windows 安装程序脚本（Inno Setup 6）
+﻿; 次元电台（Dimensional Radio）Windows 安装程序脚本（Inno Setup 6）
 ; 本地或 GitHub Actions 调用示例：
 ;   iscc /DMyAppVersion=1.0.0 /DSourceDir=..\dist\publish /DOutputDir=..\dist installer\DimensionalRadio.iss
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.0.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\publish"
@@ -43,12 +43,23 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=force
 RestartApplications=no
+ShowLanguageDialog=no
+LanguageDetectionMethod=uilanguage
 
 [Languages]
+Name: "chinesesimplified"; MessagesFile: "Languages\ChineseSimplified.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[CustomMessages]
+chinesesimplified.CreateDesktopIcon=创建桌面快捷方式
+english.CreateDesktopIcon=Create a desktop shortcut
+chinesesimplified.AdditionalIcons=附加图标:
+english.AdditionalIcons=Additional icons:
+chinesesimplified.LaunchApp=立即启动 次元电台
+english.LaunchApp=Launch Dimensional Radio
+
 [Tasks]
-Name: "desktopicon"; Description: "创建桌面快捷方式 / Create a desktop shortcut"; GroupDescription: "附加选项 / Additional icons:"; Flags: checkedonce
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -59,4 +70,4 @@ Name: "{group}\卸载次元电台"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\次元电台"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "立即启动 次元电台 / Launch Dimensional Radio"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent

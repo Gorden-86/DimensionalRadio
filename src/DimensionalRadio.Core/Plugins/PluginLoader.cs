@@ -189,6 +189,10 @@ public static class PluginLoader
 
         Context.Resolving += (context, name) =>
         {
+            // 契约程序集统一复用主程序默认上下文里那份，兼容同契约下的 SDK 次版本差异。
+            if (string.Equals(name.Name, ContractAssemblyName, StringComparison.OrdinalIgnoreCase))
+                return typeof(IRadioPlugin).Assembly;
+
             var candidate = Path.Combine(directory, name.Name + ".dll");
 
             if (!File.Exists(candidate)) return null;

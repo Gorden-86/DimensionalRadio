@@ -37,6 +37,11 @@ internal sealed class DesktopWallpaperWindow : IDisposable
     private const uint WM_WAKE = 0x0400 + 1; // WM_APP + 1，用来唤醒消息循环
     private const uint WM_QUIT = 0x0012;
     private const uint PM_NOREMOVE = 0x0000;
+    private const uint RdwInvalidate = 0x0001;
+    private const uint RdwErase = 0x0004;
+    private const uint RdwAllChildren = 0x0080;
+    private const uint RdwUpdateNow = 0x0100;
+    private static readonly IntPtr DpiAwarenessContextUnaware = new(-1);
 
     private const string ClassName = "DimensionalRadioWallpaper";
     private const int SwHide = 0;
@@ -72,7 +77,12 @@ internal sealed class DesktopWallpaperWindow : IDisposable
         {
             Run(() =>
             {
-                if (_window != IntPtr.Zero) ShowWindow(_window, visible ? SwShowNoActivate : SwHide);
+                if (_window != IntPtr.Zero)
+                {
+                    var parent = GetAncestor(_window, 1);
+                    ShowWindow(_window, visible ? SwShowNoActivate : SwHide);
+                    if (!visible) RedrawDesktopHost(parent);
+                }
                 return true;
             });
         }
@@ -202,24 +212,12 @@ internal sealed class DesktopWallpaperWindow : IDisposable
         EnsureClassRegistered();
 
         // 先在自家桌面上建窗口，建完再挂到 WorkerW 上。
-        _window = CreateWindowEx(
-            WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_NOPARENTNOTIFY,
-            ClassName, "DimensionalRadio Wallpaper",
-            WS_POPUP,
-            left, top, width, height,
-            IntPtr.Zero, IntPtr.Zero, GetModuleHandle(IntPtr.Zero), IntPtr.Zero);
-
+        _window = CreateWallpaperHwnd(left, top, width, height);
         if (_window == IntPtr.Zero)
         {
             RadioLog.Warn("创建壁纸窗口失败");
             return false;
         }
-
-        // 挂上去之前清掉 WS_POPUP 并补上 WS_CHILD：
-        // 两者在 Win32 中互斥，若残留 WS_POPUP，窗口会留在顶级 Z-order 压住 Progman。
-        var style = GetWindowLongPtr(_window, GwlStyle).ToInt64();
-        var childStyle = (style & ~0x80000000L) | WS_CHILD;
-        SetWindowLongPtr(_window, GwlStyle, (IntPtr)childStyle);
 
         var actualParent = TryAttach(_window, workerW);
         var insertAfter = IntPtr.Zero;
@@ -237,28 +235,110 @@ internal sealed class DesktopWallpaperWindow : IDisposable
             SetLayeredWindowAttributes(_window, 0, 255, LWA_ALPHA);
 
             actualParent = TryAttach(_window, workerW);
-            if (actualParent != workerW)
+        }
+
+        // 部分 Win11 24H2 机器的桌面宿主非 Per-Monitor V2，会直接拒绝 PMv2 子窗口挂载；
+        // 临时切线程为 DPI-Unaware 重建窗口再挂一次，挂完立刻恢复原线程 DPI 上下文。
+        if (actualParent != workerW)
+        {
+            RadioLog.Warn($"补 WS_EX_LAYERED 后 SetParent 仍未生效，尝试以 DPI-Unaware 重建窗口挂载 0x{workerW.ToInt64():X}");
+            var previousDpi = TrySetThreadDpiContext(DpiAwarenessContextUnaware);
+            try
             {
-                var progman = FindWindow("Progman", null);
-                var defView = progman != IntPtr.Zero ? FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null) : IntPtr.Zero;
-                if (progman != IntPtr.Zero && progman != workerW)
+                DestroyWindow(_window);
+                _window = CreateWallpaperHwnd(left, top, width, height);
+                if (_window != IntPtr.Zero)
                 {
-                    actualParent = TryAttach(_window, progman);
-                    RadioLog.Info($"回退 SetParent(Progman 0x{progman.ToInt64():X})：actual=0x{actualParent.ToInt64():X}, defView=0x{defView.ToInt64():X}");
-                    if (actualParent == progman && defView != IntPtr.Zero)
+                    actualParent = TryAttach(_window, workerW);
+                    if (actualParent != workerW)
                     {
-                        insertAfter = defView;
-                        posFlags = SwpNoActivate | SwpShowWindow;
+                        var ex = GetWindowLongPtr(_window, GwlExStyle).ToInt64();
+                        SetWindowLongPtr(_window, GwlExStyle, (IntPtr)(ex | WS_EX_LAYERED));
+                        SetLayeredWindowAttributes(_window, 0, 255, LWA_ALPHA);
+                        actualParent = TryAttach(_window, workerW);
                     }
+                }
+            }
+            finally
+            {
+                if (previousDpi != IntPtr.Zero) TrySetThreadDpiContext(previousDpi);
+            }
+
+            if (_window == IntPtr.Zero)
+            {
+                RadioLog.Warn("DPI-Unaware 重建壁纸窗口失败");
+                return false;
+            }
+        }
+
+        if (actualParent != workerW)
+        {
+            var progman = FindWindow("Progman", null);
+            var defView = progman != IntPtr.Zero ? FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null) : IntPtr.Zero;
+            if (progman != IntPtr.Zero && progman != workerW)
+            {
+                actualParent = TryAttach(_window, progman);
+                RadioLog.Info($"回退 SetParent(Progman 0x{progman.ToInt64():X})：actual=0x{actualParent.ToInt64():X}, defView=0x{defView.ToInt64():X}");
+                if (actualParent == progman && defView != IntPtr.Zero)
+                {
+                    insertAfter = defView;
+                    posFlags = SwpNoActivate | SwpShowWindow;
                 }
             }
         }
 
-        // 挂好之后按屏幕坐标摆一次，顺便显示出来。
-        SetWindowPos(_window, insertAfter, left, top, width, height, posFlags);
+        // 子窗口坐标是相对于父窗口（WorkerW/Progman）左上角的：多屏下副屏在主屏左侧时父窗口坐标为负，需换算回相对坐标。
+        var relX = left;
+        var relY = top;
+        if (actualParent != IntPtr.Zero && GetWindowRect(actualParent, out var parentRect))
+        {
+            relX = left - parentRect.Left;
+            relY = top - parentRect.Top;
+        }
 
-        RadioLog.Info($"壁纸窗口已创建：显示器 {screenIndex}，{width}x{height} @ ({left},{top})，目标父窗口 0x{workerW.ToInt64():X}，实际父窗口 0x{actualParent.ToInt64():X}");
+        SetWindowPos(_window, insertAfter, relX, relY, width, height, posFlags);
+
+        RadioLog.Info($"壁纸窗口已创建：显示器 {screenIndex}，{width}x{height} @ ({left},{top}) → 相对 ({relX},{relY})，目标父窗口 0x{workerW.ToInt64():X}，实际父窗口 0x{actualParent.ToInt64():X}");
         return true;
+    }
+
+    private static IntPtr CreateWallpaperHwnd(int left, int top, int width, int height)
+    {
+        var hwnd = CreateWindowEx(
+            WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_NOPARENTNOTIFY,
+            ClassName, "DimensionalRadio Wallpaper",
+            WS_POPUP,
+            left, top, width, height,
+            IntPtr.Zero, IntPtr.Zero, GetModuleHandle(IntPtr.Zero), IntPtr.Zero);
+
+        if (hwnd == IntPtr.Zero) return IntPtr.Zero;
+
+        // 挂上去之前清掉 WS_POPUP 并补上 WS_CHILD：
+        // 两者在 Win32 中互斥，若残留 WS_POPUP，窗口会留在顶级 Z-order 压住 Progman。
+        var style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64();
+        var childStyle = (style & ~0x80000000L) | WS_CHILD;
+        SetWindowLongPtr(hwnd, GwlStyle, (IntPtr)childStyle);
+        return hwnd;
+    }
+
+    private static IntPtr TrySetThreadDpiContext(IntPtr context)
+    {
+        try
+        {
+            return SetThreadDpiAwarenessContext(context);
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return IntPtr.Zero;
+        }
+    }
+
+    private static void RedrawDesktopHost(IntPtr host)
+    {
+        if (host != IntPtr.Zero && IsWindow(host))
+        {
+            RedrawWindow(host, IntPtr.Zero, IntPtr.Zero, RdwInvalidate | RdwErase | RdwAllChildren | RdwUpdateNow);
+        }
     }
 
     private static IntPtr TryAttach(IntPtr child, IntPtr parent)
@@ -272,7 +352,8 @@ internal sealed class DesktopWallpaperWindow : IDisposable
         if (_window == IntPtr.Zero) return true;
 
         // 先从桌面层摘下来再销毁：explorer 正拆 WorkerW 时，销毁一个还挂在上面的子窗口
-        // 会被它拉着一起等。先隐藏再挪开，中间不会闪。
+        // 会被它拉着一起等。先隐藏再挪开，最后刷新宿主防止静态壁纸残影。
+        var parent = GetAncestor(_window, 1);
         ShowWindow(_window, SwHide);
         SetParent(_window, IntPtr.Zero);
 
@@ -280,6 +361,7 @@ internal sealed class DesktopWallpaperWindow : IDisposable
         if (!ok) RadioLog.Warn($"壁纸窗口销毁失败：0x{_window.ToInt64():X}");
 
         _window = IntPtr.Zero;
+        RedrawDesktopHost(parent);
         return true;
     }
 
@@ -308,10 +390,16 @@ internal sealed class DesktopWallpaperWindow : IDisposable
         if (now - _lastProbe < 3000) return IntPtr.Zero;
         _lastProbe = now;
 
-        SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero, 0x0002, 400, out _);
+        // 0x052C 触发 explorer 拆分 WorkerW 有时存在短暂异步延迟，做最多 5 轮短退避重试。
+        int[] retryDelaysMs = [0, 25, 50, 100, 150];
+        foreach (var delay in retryDelaysMs)
+        {
+            if (delay > 0) Thread.Sleep(delay);
+            SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero, 0x0002, 400, out _);
 
-        var layer = LocateWallpaperLayer(progman);
-        if (layer != IntPtr.Zero) return _workerW = layer;
+            var layer = LocateWallpaperLayer(progman);
+            if (layer != IntPtr.Zero) return _workerW = layer;
+        }
 
         // 兜底挂 Progman。实测这条路径画面出不来（Progman 不参与 DWM 合成），
         // 真落到这里说明这台机器的桌面层长得不一样，先留日志别瞎猜。
@@ -405,6 +493,15 @@ internal sealed class DesktopWallpaperWindow : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct POINT
     {
         public int X;
@@ -489,6 +586,15 @@ internal sealed class DesktopWallpaperWindow : IDisposable
 
     [DllImport("user32.dll")]
     private static extern bool ValidateRect(IntPtr hwnd, IntPtr rect);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+
+    [DllImport("user32.dll")]
+    private static extern bool RedrawWindow(IntPtr hwnd, IntPtr lprcUpdate, IntPtr hrgnUpdate, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr dpiContext);
 
     [DllImport("user32.dll")]
     private static extern IntPtr DefWindowProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);

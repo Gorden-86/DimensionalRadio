@@ -10,6 +10,7 @@ namespace DimensionalRadio.Core.Wallpaper;
 /// </summary>
 public static class FullscreenDetector
 {
+    private const int QunsNotPresent = 1;
     private const int QunsBusy = 2;
     private const int QunsRunningD3DFullScreen = 3;
     private const uint MonitorDefaultToNearest = 2;
@@ -19,14 +20,16 @@ public static class FullscreenDetector
 
     public static bool IsForegroundFullscreen()
     {
+        if (SHQueryUserNotificationState(out var state) != 0) return false;
+        // 锁屏、息屏、屏保或切换用户时直接暂停壁纸，节省 GPU 与电量。
+        if (state == QunsNotPresent) return true;
+        if (state is not (QunsBusy or QunsRunningD3DFullScreen)) return false;
+
         var hwnd = GetForegroundWindow();
         if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return false;
 
         GetWindowThreadProcessId(hwnd, out var pid);
         if (pid == Environment.ProcessId) return false;
-
-        if (SHQueryUserNotificationState(out var state) != 0) return false;
-        if (state is not (QunsBusy or QunsRunningD3DFullScreen)) return false;
 
         // 排除桌面/任务栏本身。
         var clsBuf = new StringBuilder(64);

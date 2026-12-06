@@ -130,9 +130,10 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
         // 让 mpv 直接画到我们的桌面窗口，不建自己的窗口。
         SetOption(mpv, "wid", hwnd.ToInt64().ToString());
 
-        // 墙纸该有的行为：静音、循环、无 OSD、无输入绑定、不弹终端。
+        // 墙纸该有的行为：静音、循环、图片无限停留、无 OSD、无输入绑定、不弹终端。
         SetOption(mpv, "audio", "no");
         SetOption(mpv, "loop-file", "inf");
+        SetOption(mpv, "image-display-duration", "inf");
         SetOption(mpv, "osc", "no");
         SetOption(mpv, "osd-level", "0");
         SetOption(mpv, "input-default-bindings", "no");
