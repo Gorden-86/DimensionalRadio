@@ -44,6 +44,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=force
 RestartApplications=no
 ShowLanguageDialog=no
+UsePreviousLanguage=no
 LanguageDetectionMethod=uilanguage
 
 [Languages]
