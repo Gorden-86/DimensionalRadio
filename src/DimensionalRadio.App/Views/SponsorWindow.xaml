@@ -77,21 +77,36 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 赞助入口 / 预留位 -->
+                <!-- 赞助入口：赞赏码 + GitHub 仓库 -->
                 <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="14" Padding="20,16">
-                    <StackPanel>
-                        <TextBlock Text="如何支持我们" FontSize="14" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource AccentBrush}" />
-                        <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0,6,0,14" LineHeight="19"
-                                   Text="赞助赞赏码与爱发电通道正在整理上架中。现在也可以先去 GitHub 给项目点一颗 Star，或分享给同样喜欢动漫音乐与桌面美化的朋友，这同样是对我们最大的鼓励。" />
-                        <StackPanel Orientation="Horizontal">
-                            <Button Content="前往 GitHub 仓库" Style="{StaticResource PrimaryButton}"
-                                    Padding="16,8" Click="OpenRepoClicked" />
-                            <Button x:Name="CopyRepoBtn" Content="复制仓库地址" Style="{StaticResource GhostButton}"
-                                    Padding="14,8" Margin="10,0,0,0" Click="CopyRepoClicked" />
+                        BorderThickness="1" CornerRadius="14" Padding="20,18">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 白底圆角二维码卡，保证暗色与浅色主题下均易扫码 -->
+                        <Border Grid.Column="0" Background="#FFFFFF" CornerRadius="12" Padding="8"
+                                Margin="0,0,20,0" VerticalAlignment="Center">
+                            <Image Source="pack://application:,,,/Assets/sponsor-qr.png"
+                                   Width="168" Height="168" Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="扫码赞赏支持" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentBrush}" />
+                            <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0,8,0,16" LineHeight="20"
+                                       Text="微信 / 支付宝扫码赞赏（可备注昵称，将收录至「致谢与版权」赞助者名录）。也可以前往 GitHub 给项目点一颗 Star，或分享给同好。" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="前往 GitHub 仓库" Style="{StaticResource PrimaryButton}"
+                                        Padding="14,8" Click="OpenRepoClicked" />
+                                <Button x:Name="CopyRepoBtn" Content="复制仓库地址" Style="{StaticResource GhostButton}"
+                                        Padding="12,8" Margin="8,0,0,0" Click="CopyRepoClicked" />
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
                 </Border>
             </StackPanel>
         </ScrollViewer>

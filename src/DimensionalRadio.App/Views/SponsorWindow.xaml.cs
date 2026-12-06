@@ -5,7 +5,7 @@ namespace DimensionalRadio.App.Views;
 /// <summary>赞助我们窗口：展示项目开发历程、维护成本与支持方式。</summary>
 public partial class SponsorWindow : Window
 {
-    private const string RepoUrl = "https://github.com/Gorden-86/DimensionalRadio-Plugins";
+    private const string RepoUrl = "https://github.com/Gorden-86/DimensionalRadio";
 
     public SponsorWindow()
     {

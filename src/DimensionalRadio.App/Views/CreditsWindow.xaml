@@ -57,8 +57,9 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12"
-                                            Padding="12,5" Margin="0,0,8,8">
-                                        <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource AccentBrush}" />
+                                            Padding="12,5" Margin="0,0,8,8"
+                                            ToolTip="{Binding TooltipText}">
+                                        <TextBlock Text="{Binding DisplayLabel}" FontSize="12" Foreground="{DynamicResource AccentBrush}" />
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

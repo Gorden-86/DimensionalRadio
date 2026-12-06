@@ -83,11 +83,14 @@ public static class AppUpdateChecker
                 ? "本次更新包含功能优化与问题修复。"
                 : release.Body.Trim();
 
-            var asset = release.Assets?.FirstOrDefault(a =>
-                !string.IsNullOrWhiteSpace(a.BrowserDownloadUrl) &&
-                !string.IsNullOrWhiteSpace(a.Name) &&
-                (a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
-                 a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)));
+            // 优先选 .exe 安装程序，其次选 .zip 便携包。
+            var asset = release.Assets?
+                .Where(a => !string.IsNullOrWhiteSpace(a.BrowserDownloadUrl) && !string.IsNullOrWhiteSpace(a.Name))
+                .OrderBy(a => a.Name!.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? 0
+                            : a.Name!.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+                .FirstOrDefault(a =>
+                    a.Name!.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+                    a.Name!.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
 
             return new AppUpdateResult(
                 AppUpdateStatus.UpdateAvailable,

@@ -1,0 +1,120 @@
+name: Build & Release Installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '发行版本号（不带 v，如 1.0.0；留空则读取 csproj 版本）'
+        required: false
+        default: ''
+      publish_release:
+        description: '自动上传到 GitHub Release（已有同 tag 则补充/替换安装包）'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Resolve version
+        shell: pwsh
+        run: |
+          $ver = "${{ github.event.inputs.version }}".Trim().TrimStart('v', 'V')
+          if ([string]::IsNullOrWhiteSpace($ver) -and "${{ github.ref_type }}" -eq "tag") {
+            $ver = "${{ github.ref_name }}".TrimStart('v', 'V')
+          }
+          if ([string]::IsNullOrWhiteSpace($ver)) {
+            [xml]$csproj = Get-Content "src/DimensionalRadio.App/DimensionalRadio.App.csproj"
+            $ver = $csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          }
+          if ([string]::IsNullOrWhiteSpace($ver)) { $ver = "1.0.0" }
+          "APP_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "TAG_NAME=v$ver" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "Target Version: $ver (Tag: v$ver)"
+
+      - name: Run unit tests
+        run: dotnet test tests/DimensionalRadio.Core.Tests/DimensionalRadio.Core.Tests.csproj -c Release -m:1 -nodeReuse:false
+
+      - name: Publish Release binaries
+        run: |
+          dotnet publish src/DimensionalRadio.App/DimensionalRadio.App.csproj -c Release -o dist/publish -p:Version=${{ env.APP_VERSION }} -m:1 -nodeReuse:false
+          Get-ChildItem dist/publish -Recurse -Filter *.pdb | Remove-Item -Force -ErrorAction SilentlyContinue
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $ProgressPreference = "SilentlyContinue"
+          $zipPath = "dist/DimensionalRadio-v$($env:APP_VERSION)-win-x64.zip"
+          Compress-Archive -Path "dist/publish/*" -DestinationPath $zipPath -Force
+          Write-Host "Portable ZIP: $zipPath"
+
+      - name: Build Inno Setup EXE installer
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) {
+            $candidates = @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+            )
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "ISCC.exe not found on runner." }
+          & $iscc "/DMyAppVersion=$($env:APP_VERSION)" "/DSourceDir=$(Resolve-Path dist/publish)" "/DOutputDir=$(Resolve-Path dist)" "installer/DimensionalRadio.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          $exe = "dist/DimensionalRadio-Setup-v$($env:APP_VERSION).exe"
+          $zip = "dist/DimensionalRadio-v$($env:APP_VERSION)-win-x64.zip"
+          $lines = @(
+            "$((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant())  $(Split-Path $exe -Leaf)",
+            "$((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant())  $(Split-Path $zip -Leaf)"
+          )
+          $lines | Set-Content -Path "dist/SHA256SUMS.txt" -Encoding UTF8
+          Get-Content "dist/SHA256SUMS.txt"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DimensionalRadio-v${{ env.APP_VERSION }}
+          path: |
+            dist/DimensionalRadio-Setup-v${{ env.APP_VERSION }}.exe
+            dist/DimensionalRadio-v${{ env.APP_VERSION }}-win-x64.zip
+            dist/SHA256SUMS.txt
+
+      - name: Publish or update GitHub Release
+        if: github.event_name == 'push' || inputs.publish_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = $env:TAG_NAME
+          $exe = "dist/DimensionalRadio-Setup-v$($env:APP_VERSION).exe"
+          $zip = "dist/DimensionalRadio-v$($env:APP_VERSION)-win-x64.zip"
+          $sums = "dist/SHA256SUMS.txt"
+
+          gh release view $tag --repo ${{ github.repository }} 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists, uploading/updating assets..."
+            gh release upload $tag $exe $zip $sums --repo ${{ github.repository }} --clobber
+          } else {
+            Write-Host "Creating Release $tag..."
+            gh release create $tag $exe $zip $sums --repo ${{ github.repository }} --title "次元电台 Dimensional Radio $tag" --generate-notes
+          }

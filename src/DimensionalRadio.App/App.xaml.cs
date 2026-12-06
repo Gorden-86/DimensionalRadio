@@ -130,6 +130,8 @@ public partial class App : Application
 
             // 启动 3 秒后静默检查一次新版本（走全局「仓库线路」加速），仅发现未忽略的新版本时弹出更新亮点。
             _ = CheckUpdateOnStartupAsync(appVersion, settings);
+            // 启动静默同步 GitHub 赞助者致谢名单到本地副本，离线时自动沿用上次缓存。
+            _ = SponsorsStore.SyncFromGitHubAsync(settings.Current.PluginMirror);
 
             // 桌面面板插件（频谱这类）按设置上桌。窗口出来后再喊，面板才能拿对工作区尺寸。
             foreach (var panel in host.DesktopPanels)

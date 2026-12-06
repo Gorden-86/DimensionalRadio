@@ -1432,6 +1432,10 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
             window.ShowToast(message);
     }
 
+    /// <summary>打开主程序 GitHub 仓库主页。</summary>
+    [RelayCommand]
+    private void OpenGitHub() => Shell.OpenUrl("https://github.com/Gorden-86/DimensionalRadio");
+
     /// <summary>赞助我们弹窗。</summary>
     [RelayCommand]
     private void OpenSponsor()

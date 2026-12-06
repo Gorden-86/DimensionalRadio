@@ -1767,6 +1767,8 @@
                                     </Setter>
                                 </Style>
                             </StackPanel.Resources>
+                            <Button Content="GitHub 仓库" Style="{StaticResource AboutTextLink}" Command="{Binding OpenGitHubCommand}" />
+                            <TextBlock Text="·" Margin="10,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Opacity="0.55" />
                             <Button Content="更新日志" Style="{StaticResource AboutTextLink}" Command="{Binding OpenChangelogCommand}" />
                             <TextBlock Text="·" Margin="10,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Opacity="0.55" />
                             <Button Content="致谢与版权" Style="{StaticResource AboutTextLink}" Command="{Binding OpenCreditsCommand}" />
