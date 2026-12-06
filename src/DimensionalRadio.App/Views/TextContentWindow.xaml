@@ -40,11 +40,13 @@
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
                 Padding="24,14">
             <DockPanel LastChildFill="False">
-                <TextBlock Text="继续安装即表示同意上述插件条款" FontSize="12"
+                <TextBlock x:Name="ConsentHintText" Text="继续安装即表示同意上述插件条款" FontSize="12"
                            Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
                            DockPanel.Dock="Left" />
+                <Button x:Name="SecondaryActionButton" Content="忽略此版本" Style="{StaticResource GhostButton}"
+                        Visibility="Collapsed" DockPanel.Dock="Left" Click="SecondaryActionClicked" />
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                    <Button Content="取消" Style="{StaticResource GhostButton}" Click="CloseClicked" />
+                    <Button x:Name="CancelButton" Content="取消" Style="{StaticResource GhostButton}" Click="CloseClicked" />
                     <Button x:Name="AcceptButton" Content="同意并安装" Style="{StaticResource PrimaryButton}"
                             Margin="10,0,0,0" Click="AcceptClicked" />
                 </StackPanel>

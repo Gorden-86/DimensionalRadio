@@ -20,7 +20,12 @@ public sealed record AppUpdateResult(
     string? Title = null,
     string? ReleaseNotes = null,
     string? DownloadUrl = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    string? AssetName = null,
+    string? AssetDownloadUrl = null)
+{
+    public bool HasDirectAsset => !string.IsNullOrWhiteSpace(AssetDownloadUrl) && !string.IsNullOrWhiteSpace(AssetName);
+}
 
 /// <summary>
 /// 主程序版本检查与在线更新日志拉取（复用全局「仓库线路」加速）。
@@ -40,6 +45,17 @@ public static class AppUpdateChecker
         PluginMirror mirror = PluginMirror.GitHub,
         CancellationToken cancellationToken = default)
     {
+        if (string.Equals(Environment.GetEnvironmentVariable("DIMRADIO_PREVIEW_UPDATE"), "1", StringComparison.Ordinal))
+        {
+            return new AppUpdateResult(
+                AppUpdateStatus.UpdateAvailable,
+                currentVersion,
+                "1.1.0",
+                "次元电台 v1.1.0（预览示例）",
+                "### ✨ 更新亮点\n- 新增样式包预览缩略图与一键本地导入。\n- 切歌灵动岛支持悬停原地切换曲目与播放/暂停。\n- 外观页新增「强调色跟随音乐封面主色」，桌面挂件实时同步换装。\n\n### 🛠️ 优化与修复\n- 修复较重页面切换动效偶发不明显的问题。\n- 优化部分场景切换时的内存占用。",
+                ReleasesPageUrl);
+        }
+
         try
         {
             using var response = await SendApiWithMirrorAsync(LatestReleaseApi, currentVersion, mirror, cancellationToken);
@@ -67,13 +83,21 @@ public static class AppUpdateChecker
                 ? "本次更新包含功能优化与问题修复。"
                 : release.Body.Trim();
 
+            var asset = release.Assets?.FirstOrDefault(a =>
+                !string.IsNullOrWhiteSpace(a.BrowserDownloadUrl) &&
+                !string.IsNullOrWhiteSpace(a.Name) &&
+                (a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                 a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)));
+
             return new AppUpdateResult(
                 AppUpdateStatus.UpdateAvailable,
                 currentVersion,
                 latestText,
                 string.IsNullOrWhiteSpace(release.Name) ? $"v{latestText}" : release.Name.Trim(),
                 notes,
-                string.IsNullOrWhiteSpace(release.HtmlUrl) ? ReleasesPageUrl : release.HtmlUrl);
+                string.IsNullOrWhiteSpace(release.HtmlUrl) ? ReleasesPageUrl : release.HtmlUrl,
+                AssetName: asset?.Name,
+                AssetDownloadUrl: asset?.BrowserDownloadUrl);
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -152,6 +176,71 @@ public static class AppUpdateChecker
         return null;
     }
 
+    /// <summary>按「仓库线路」内置流式下载新版安装包到本地 updates 目录，实时汇报进度。</summary>
+    public static async Task<string> DownloadUpdateAsync(
+        string assetUrl,
+        string fileName,
+        PluginMirror mirror,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var updatesDir = Path.Combine(AppPaths.Root, "updates");
+        Directory.CreateDirectory(updatesDir);
+        var safeName = Path.GetFileName(fileName);
+        var targetPath = Path.Combine(updatesDir, safeName);
+        var tempPath = targetPath + ".downloading";
+
+        var candidates = mirror switch
+        {
+            PluginMirror.GhProxy => new[] { $"https://gh-proxy.com/{assetUrl}", assetUrl },
+            PluginMirror.JsDelivr => new[] { $"https://gh-proxy.com/{assetUrl}", assetUrl },
+            _ => new[] { assetUrl }
+        };
+
+        using var downloadClient = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        downloadClient.DefaultRequestHeaders.UserAgent.ParseAdd("DimensionalRadio/1.0");
+
+        Exception? lastError = null;
+        foreach (var url in candidates)
+        {
+            try
+            {
+                using var response = await downloadClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                {
+                    lastError = new HttpRequestException($"HTTP {(int)response.StatusCode}");
+                    continue;
+                }
+
+                var total = response.Content.Headers.ContentLength ?? -1L;
+                await using (var remote = await response.Content.ReadAsStreamAsync(cancellationToken))
+                await using (var local = File.Create(tempPath))
+                {
+                    var buffer = new byte[81920];
+                    long copied = 0;
+                    int read;
+                    while ((read = await remote.ReadAsync(buffer, cancellationToken)) > 0)
+                    {
+                        await local.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                        copied += read;
+                        if (total > 0) progress?.Report(Math.Clamp((double)copied / total, 0, 1));
+                    }
+                }
+
+                File.Move(tempPath, targetPath, overwrite: true);
+                progress?.Report(1.0);
+                return targetPath;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                lastError = ex;
+                if (File.Exists(tempPath)) try { File.Delete(tempPath); } catch { }
+            }
+        }
+
+        throw lastError ?? new HttpRequestException("下载更新失败");
+    }
+
     private static async Task<HttpResponseMessage> SendApiWithMirrorAsync(
         string apiUrl,
         string currentVersion,
@@ -218,5 +307,12 @@ public static class AppUpdateChecker
         [JsonPropertyName("html_url")] public string? HtmlUrl { get; set; }
         [JsonPropertyName("draft")] public bool Draft { get; set; }
         [JsonPropertyName("published_at")] public DateTimeOffset? PublishedAt { get; set; }
+        [JsonPropertyName("assets")] public List<GitHubReleaseAsset>? Assets { get; set; }
+    }
+
+    private sealed class GitHubReleaseAsset
+    {
+        [JsonPropertyName("name")] public string? Name { get; set; }
+        [JsonPropertyName("browser_download_url")] public string? BrowserDownloadUrl { get; set; }
     }
 }

@@ -124,6 +124,9 @@ public sealed class RadioSettings
     /// <summary>本地随机生成的统一匿名标识，用于去重统计独立用户，不绑定硬件或账号。</summary>
     public string AnonymousClientId { get; set; } = string.Empty;
 
+    /// <summary>用户选择「忽略此版本」的主程序版本号，启动自动检测时跳过该版本。</summary>
+    public string IgnoredUpdateVersion { get; set; } = string.Empty;
+
     /// <summary>
     /// 开发者模式：跳过插件来源校验，目录里的 DLL 不对 MD5 也照常加载。
     /// 只给开发者调试自己编译的插件用，普通用户开了等于给任意代码开门，默认关。

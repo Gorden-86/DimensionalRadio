@@ -1367,10 +1367,17 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
             {
                 case AppUpdateStatus.UpdateAvailable:
                     var markdown = $"# {result.Title}\n\n当前版本：`v{AppVersion}` → 最新版本：`v{result.LatestVersion}`\n\n---\n\n{result.ReleaseNotes}";
-                    if (TextContentWindow.ShowConsent(Application.Current.MainWindow, $"发现新版本 v{result.LatestVersion}", markdown, "前往下载")
-                        && !string.IsNullOrWhiteSpace(result.DownloadUrl))
+                    var choice = TextContentWindow.ShowUpdatePrompt(Application.Current.MainWindow, $"发现新版本 v{result.LatestVersion}", markdown);
+                    if (choice == UpdatePromptChoice.Download)
                     {
-                        Shell.OpenUrl(result.DownloadUrl);
+                        _ = App.DownloadAppUpdateAsync(result, _runtime.Settings.PluginMirror);
+                    }
+                    else if (choice == UpdatePromptChoice.IgnoreVersion && !string.IsNullOrWhiteSpace(result.LatestVersion))
+                    {
+                        var updated = _runtime.Settings.Clone();
+                        updated.IgnoredUpdateVersion = result.LatestVersion;
+                        _runtime.UpdateSettings(updated);
+                        ShowCornerToast($"已忽略 v{result.LatestVersion} 更新提示");
                     }
                     break;
 

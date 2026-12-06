@@ -5,9 +5,18 @@ using System.Windows.Media;
 
 namespace DimensionalRadio.App.Views;
 
-/// <summary>Markdown 文档弹窗：许可证、隐私政策这类一整篇的，渲染成排版好的文档滚着看。</summary>
+public enum UpdatePromptChoice
+{
+    Later,
+    Download,
+    IgnoreVersion
+}
+
+/// <summary>Markdown 文档弹窗：许可证、隐私政策、更新日志这类一整篇的，渲染成排版好的文档滚着看。</summary>
 public partial class TextContentWindow : Window
 {
+    private bool _secondaryChosen;
+
     public TextContentWindow(string title, string content)
     {
         InitializeComponent();
@@ -28,6 +37,26 @@ public partial class TextContentWindow : Window
         if (owner is not null) window.Owner = owner;
 
         return window.ShowDialog() == true;
+    }
+
+    /// <summary>发现新版本时使用：左下角「忽略此版本」，右下角「稍后再说 / 前往下载」。</summary>
+    public static UpdatePromptChoice ShowUpdatePrompt(Window? owner, string title, string content)
+    {
+        var window = new TextContentWindow(title, content)
+        {
+            Width = 620,
+            Height = 520
+        };
+        window.ConsentBar.Visibility = Visibility.Visible;
+        window.ConsentHintText.Visibility = Visibility.Collapsed;
+        window.SecondaryActionButton.Visibility = Visibility.Visible;
+        window.CancelButton.Content = "稍后再说";
+        window.AcceptButton.Content = "前往下载";
+        if (owner is not null) window.Owner = owner;
+
+        var accepted = window.ShowDialog() == true;
+        if (window._secondaryChosen) return UpdatePromptChoice.IgnoreVersion;
+        return accepted ? UpdatePromptChoice.Download : UpdatePromptChoice.Later;
     }
 
     /// <summary>MD 转 FlowDocument，样式贴当前主题：正文跟界面字体同色，标题分层，链接用强调色。</summary>
@@ -89,6 +118,13 @@ public partial class TextContentWindow : Window
     private void AcceptClicked(object sender, RoutedEventArgs e)
     {
         DialogResult = true;
+        Close();
+    }
+
+    private void SecondaryActionClicked(object sender, RoutedEventArgs e)
+    {
+        _secondaryChosen = true;
+        DialogResult = false;
         Close();
     }
 

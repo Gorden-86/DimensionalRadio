@@ -128,8 +128,8 @@ public partial class App : Application
             var screen = $"{(int)SystemParameters.PrimaryScreenWidth}x{(int)SystemParameters.PrimaryScreenHeight}";
             UmamiTelemetry.TrackAppStarted(settings, appVersion, screen);
 
-            // 启动 3 秒后静默检查一次新版本（走全局「仓库线路」加速），仅发现新版本时弹出更新亮点。
-            _ = CheckUpdateOnStartupAsync(appVersion, settings.Current.PluginMirror);
+            // 启动 3 秒后静默检查一次新版本（走全局「仓库线路」加速），仅发现未忽略的新版本时弹出更新亮点。
+            _ = CheckUpdateOnStartupAsync(appVersion, settings);
 
             // 桌面面板插件（频谱这类）按设置上桌。窗口出来后再喊，面板才能拿对工作区尺寸。
             foreach (var panel in host.DesktopPanels)
@@ -166,28 +166,90 @@ public partial class App : Application
         }
     }
 
-    private async Task CheckUpdateOnStartupAsync(string currentVersion, PluginMirror mirror)
+    private async Task CheckUpdateOnStartupAsync(string currentVersion, SettingsStore settings)
     {
         try
         {
             await Task.Delay(3000);
-            var result = await AppUpdateChecker.CheckAsync(currentVersion, mirror);
+            var result = await AppUpdateChecker.CheckAsync(currentVersion, settings.Current.PluginMirror);
             if (result.Status != AppUpdateStatus.UpdateAvailable) return;
+            if (!string.IsNullOrWhiteSpace(result.LatestVersion) &&
+                string.Equals(settings.Current.IgnoredUpdateVersion, result.LatestVersion, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
 
             await Dispatcher.InvokeAsync(() =>
             {
                 if (MainWindow is not { IsLoaded: true } owner) return;
                 var markdown = $"# {result.Title}\n\n当前版本：`v{currentVersion}` → 最新版本：`v{result.LatestVersion}`\n\n---\n\n{result.ReleaseNotes}";
-                if (Views.TextContentWindow.ShowConsent(owner, $"发现新版本 v{result.LatestVersion}", markdown, "前往下载")
-                    && !string.IsNullOrWhiteSpace(result.DownloadUrl))
+                var choice = Views.TextContentWindow.ShowUpdatePrompt(owner, $"发现新版本 v{result.LatestVersion}", markdown);
+                if (choice == Views.UpdatePromptChoice.Download)
                 {
-                    Shell.OpenUrl(result.DownloadUrl);
+                    _ = DownloadAppUpdateAsync(result, settings.Current.PluginMirror);
+                }
+                else if (choice == Views.UpdatePromptChoice.IgnoreVersion && !string.IsNullOrWhiteSpace(result.LatestVersion))
+                {
+                    var updated = settings.Current.Clone();
+                    updated.IgnoredUpdateVersion = result.LatestVersion;
+                    _runtime?.UpdateSettings(updated);
+                    if (owner is MainWindow main) main.ShowToast($"已忽略 v{result.LatestVersion} 更新提示");
                 }
             });
         }
         catch (Exception exception)
         {
             RadioLog.Warn("启动自动检查更新异常", exception);
+        }
+    }
+
+    /// <summary>
+    /// 主程序更新内置下载入口：有 Release 二进制资产时走「仓库线路」+ 右下角 DownloadCenter 进度条，
+    /// 下完自动在资源管理器定位安装包；无直接资产时回退打开 Release 页面。
+    /// </summary>
+    public static async Task DownloadAppUpdateAsync(AppUpdateResult result, PluginMirror mirror)
+    {
+        if (!result.HasDirectAsset)
+        {
+            if (!string.IsNullOrWhiteSpace(result.DownloadUrl)) Shell.OpenUrl(result.DownloadUrl);
+            return;
+        }
+
+        var main = Current?.MainWindow as MainWindow;
+        var downloads = (main?.DataContext as MainViewModel)?.Downloads;
+        var task = downloads?.Begin($"次元电台 v{result.LatestVersion}");
+        if (task is not null) task.Status = "正在下载安装包…";
+
+        try
+        {
+            var progress = new Progress<double>(p =>
+            {
+                if (task is null) return;
+                task.Progress = p;
+                task.Status = "正在下载安装包…";
+            });
+
+            var savedPath = await AppUpdateChecker.DownloadUpdateAsync(
+                result.AssetDownloadUrl!,
+                result.AssetName!,
+                mirror,
+                progress);
+
+            if (task is not null) downloads?.Finish(task, "下载完成");
+            main?.ShowToast($"v{result.LatestVersion} 已下载完成，已打开所在目录");
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"/select,\"{savedPath}\"",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception exception)
+        {
+            RadioLog.Warn("内置下载主程序更新失败", exception);
+            if (task is not null) downloads?.Finish(task, "下载失败", failed: true);
+            main?.ShowToast("内置下载失败，请尝试切换仓库线路或前往发布页下载");
         }
     }
 
