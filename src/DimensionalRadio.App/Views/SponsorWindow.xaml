@@ -1,0 +1,99 @@
+<Window x:Class="DimensionalRadio.App.Views.SponsorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="赞助我们"
+        Width="600" Height="590"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource UiFont}"
+        ShowInTaskbar="False">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0"
+                            CornerRadius="0" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="24,0,12,0" Height="52">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                           Foreground="#F43F5E" VerticalAlignment="Center" Margin="0,1,8,0" />
+                <TextBlock Text="赞助我们" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Style="{StaticResource CloseCaptionButton}" Click="CloseClicked"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+            </Button>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" Margin="24,0,24,22" VerticalScrollBarVisibility="Hidden"
+                      HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+            <StackPanel>
+                <!-- 诚意开场 -->
+                <Border Background="{DynamicResource PanelBrush}" CornerRadius="14" Padding="20,18" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="给次元电台加一点燃料" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="22" FontSize="13"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   Text="次元电台是一个完全免费、无广告、以 Apache-2.0 协议开源的独立桌面项目。为了把「听歌、动态壁纸、逐字歌词与桌面挂件」真正打磨到顺手好看，背后其实踩过不少很少被人看到的硬坑：" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 背后的硬骨头 -->
+                <TextBlock Text="我们一直在啃的硬骨头" Style="{StaticResource SectionTitle}" Margin="2,4,0,10" />
+                <Border Background="{DynamicResource PanelBrush}" CornerRadius="14" Padding="20,16" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="· Windows 桌面底层与硬件渲染" FontSize="13" FontWeight="SemiBold" />
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="10,4,0,12" LineHeight="19"
+                                   Text="打通桌面 WorkerW 底层挂壁纸、全屏应用自动暂停、DWM 窗口层级与 libmpv 硬件解码（RTX 视频超分 / HDR），在不同分辨率、DPI 与多屏环境下反复排雷。" />
+
+                        <TextBlock Text="· 各大音乐播放器的 SMTC 私有差异" FontSize="13" FontWeight="SemiBold" />
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="10,4,0,12" LineHeight="19"
+                                   Text="网易云、QQ 音乐、Apple Music 与浏览器端各自有不同的封面流格式、切歌时序与时间轴行为，每一处残缺封面解码、进度条跳变与歌词错配都需要抓帧对比、逐项适配。" />
+
+                        <TextBlock Text="· 独立隔离的插件生态与原生挂件" FontSize="13" FontWeight="SemiBold" />
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="10,4,0,0" LineHeight="19"
+                                   Text="从零搭建可热重载的插件隔离体系，持续打磨逐字歌词弹簧滚动、透明底屏幕反色采样、WASAPI 音频频谱、动态天气粒子与免权限硬件遥测等全部官方插件。" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 赞助如何帮助开发 -->
+                <TextBlock Text="你的支持会带来什么" Style="{StaticResource SectionTitle}" Margin="2,4,0,10" />
+                <Border Background="{DynamicResource PanelBrush}" CornerRadius="14" Padding="20,16" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock TextWrapping="Wrap" FontSize="13" LineHeight="22"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   Text="哪怕只是一杯咖啡或奶茶，都能直接分担开发环境、测试设备与插件仓库维护的精力成本，帮助次元电台更快推进新功能、适配更多播放器并做出更多好玩原创的桌面挂件。每一份心意也会被记入后续版本的「致谢与版权」赞助者名录。" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 赞助入口 / 预留位 -->
+                <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="14" Padding="20,16">
+                    <StackPanel>
+                        <TextBlock Text="如何支持我们" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0,6,0,14" LineHeight="19"
+                                   Text="赞助赞赏码与爱发电通道正在整理上架中。现在也可以先去 GitHub 给项目点一颗 Star，或分享给同样喜欢动漫音乐与桌面美化的朋友，这同样是对我们最大的鼓励。" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="前往 GitHub 仓库" Style="{StaticResource PrimaryButton}"
+                                    Padding="16,8" Click="OpenRepoClicked" />
+                            <Button x:Name="CopyRepoBtn" Content="复制仓库地址" Style="{StaticResource GhostButton}"
+                                    Padding="14,8" Margin="10,0,0,0" Click="CopyRepoClicked" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

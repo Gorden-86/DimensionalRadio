@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DimensionalRadio.Plugins.Bilibili</RootNamespace>
+    <Authors>Dimensional Radio</Authors>
+    <!-- 版本号只写在这里，插件运行时读程序集，别再手写一份 -->
+    <Version>1.1.3</Version>
+    <!-- 官方插件随主程序协议走；SDK 默认 MIT 是给第三方的 -->
+    <PluginLicense>Apache-2.0</PluginLicense>
+    <!-- 类库默认不复制 NuGet 依赖，插件运行时找不到二维码库 -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 契约由主程序提供，插件包里不带副本 -->
+    <ProjectReference Include="..\DimensionalRadio.Plugin.Abstractions\DimensionalRadio.Plugin.Abstractions.csproj" Private="false" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+</Project>

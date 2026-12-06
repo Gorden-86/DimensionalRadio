@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DimensionalRadio.Plugins.Lyrics</RootNamespace>
+    <Authors>Dimensional Radio</Authors>
+    <!-- 版本号只写在这里，插件运行时读程序集；1.4.0 补 QQ 罗马音、Apple TTML 时间和曲目短缓存 -->
+    <Version>1.4.1</Version>
+    <!-- 官方插件随主程序协议走；SDK 默认 MIT 是给第三方的 -->
+    <PluginLicense>Apache-2.0</PluginLicense>
+    <!-- 类库默认不复制 NuGet 依赖，插件运行时找不到歌词库 -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 契约由主程序提供，插件包里不带副本 -->
+    <ProjectReference Include="..\DimensionalRadio.Plugin.Abstractions\DimensionalRadio.Plugin.Abstractions.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 搜索、取词、解密、解析都用这个库，跟 AF Media Bar 用的是同一个 -->
+    <PackageReference Include="Lyricify.Lyrics.Helper" Version="0.2.1" />
+    <!-- 主程序已自带 OpenccNetLib 与 System.Formats.Cbor，运行时直接复用宿主上下文那份，插件输出不再重复复制 DLL -->
+    <PackageReference Include="OpenccNetLib" Version="1.7.0" ExcludeAssets="contentFiles;runtime" />
+    <PackageReference Include="System.Formats.Cbor" Version="11.0.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+</Project>

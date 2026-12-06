@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>DimensionalRadio.Plugins.SystemMonitor</RootNamespace>
+    <Authors>Dimensional Radio</Authors>
+    <Version>1.0.1</Version>
+    <PluginLicense>Apache-2.0</PluginLicense>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DimensionalRadio.Plugin.Abstractions\DimensionalRadio.Plugin.Abstractions.csproj" Private="false" />
+    <Compile Include="..\DimensionalRadio.Plugins.Shared\PanelClickThrough.cs" Link="PanelClickThrough.cs" />
+    <Compile Include="..\DimensionalRadio.Plugins.Shared\PanelDesktopPin.cs" Link="PanelDesktopPin.cs" />
+  </ItemGroup>
+
+</Project>

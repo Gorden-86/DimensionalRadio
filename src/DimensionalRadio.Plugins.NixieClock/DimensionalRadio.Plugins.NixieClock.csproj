@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>DimensionalRadio.Plugins.NixieClock</RootNamespace>
+    <Authors>Dimensional Radio</Authors>
+    <!-- 版本号只写在这里，插件运行时读程序集；1.1.2 锁钮改回悬停显隐，穿透命中区保留 -->
+    <Version>1.1.3</Version>
+    <!-- 官方插件随主程序协议走；SDK 默认 MIT 是给第三方的 -->
+    <PluginLicense>Apache-2.0</PluginLicense>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 桌面挂件共用的点击穿透命中测试 -->
+    <Compile Include="..\DimensionalRadio.Plugins.Shared\PanelClickThrough.cs" Link="PanelClickThrough.cs" />
+    <Compile Include="..\DimensionalRadio.Plugins.Shared\PanelDesktopPin.cs" Link="PanelDesktopPin.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 契约由主程序提供，插件包里不带副本 -->
+    <ProjectReference Include="..\DimensionalRadio.Plugin.Abstractions\DimensionalRadio.Plugin.Abstractions.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 辉光管真管照片（素材来自开源项目 Asterecho/Nixie）、彩蛋英文字体和变动音效，嵌进 DLL 随包分发 -->
+    <EmbeddedResource Include="assets\*.png;assets\*.otf;assets\sounds\*.mp3" />
+  </ItemGroup>
+
+</Project>

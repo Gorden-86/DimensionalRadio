@@ -1,0 +1,22 @@
+{
+  "id": "Dark",
+  "label": "暗夜靛蓝",
+  "order": 1,
+  "colors": {
+    "BgBrush": "#101116",
+    "PanelBrush": "#191B23",
+    "PanelAltBrush": "#222530",
+    "TextBrush": "#F1F1F5",
+    "MutedBrush": "#9295A3",
+    "AccentBrush": "#8B9CF6",
+    "AccentSoftBrush": "#2A8B9CF6",
+    "BorderBrush": "#2D303C",
+    "DangerBrush": "#E0787D",
+    "OkBrush": "#7BC49A",
+    "HoverBrush": "#14FFFFFF",
+    "TrackBrush": "#1FFFFFFF",
+    "ScrollThumbBrush": "#3A3E4C",
+    "ScrollThumbHoverBrush": "#4A4F60",
+    "OnAccentBrush": "#0E0F14"
+  }
+}

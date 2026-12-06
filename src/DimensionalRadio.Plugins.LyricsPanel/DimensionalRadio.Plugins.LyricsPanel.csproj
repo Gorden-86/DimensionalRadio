@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- 歌词面板是 WPF 窗 -->
+    <UseWPF>true</UseWPF>
+    <RootNamespace>DimensionalRadio.Plugins.LyricsPanel</RootNamespace>
+    <Authors>Dimensional Radio</Authors>
+    <!-- 版本号只写在这里，插件运行时读程序集；1.1.1 修逐字/反色/阴影并补齐 am-lyrics 间奏呼吸点 -->
+    <Version>1.1.2</Version>
+    <!-- 官方插件随主程序协议走；SDK 默认 MIT 是给第三方的 -->
+    <PluginLicense>Apache-2.0</PluginLicense>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 契约由主程序提供，插件包里不带副本 -->
+    <ProjectReference Include="..\DimensionalRadio.Plugin.Abstractions\DimensionalRadio.Plugin.Abstractions.csproj" Private="false" />
+    <!-- 歌词前景自适应和桌面歌词卡共用同一套屏幕取色 -->
+    <Compile Include="..\DimensionalRadio.Plugins.Shared\AdaptiveLyrics.cs" Link="AdaptiveLyrics.cs" />
+    <!-- 点击穿透只放过锁钮，与频谱/时钟共用同一套轮询 -->
+    <Compile Include="..\DimensionalRadio.Plugins.Shared\PanelClickThrough.cs" Link="PanelClickThrough.cs" />
+    <Compile Include="..\DimensionalRadio.Plugins.Shared\PanelDesktopPin.cs" Link="PanelDesktopPin.cs" />
+  </ItemGroup>
+
+</Project>

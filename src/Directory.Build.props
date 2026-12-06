@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <!-- 契约版本只写这一处。Abstractions.dll 自己打的声明就是"宿主当前契约"，
+         插件 DLL 打的声明就是"插件构建时的契约"，加载器拿两者比对。
+         v1 是第一个对外版本：之前内部迭代的版本号作废重来。 -->
+    <PluginContractVersion>1</PluginContractVersion>
+    <!-- 本仓插件的分发许可，插件工程可在自己 csproj 里覆盖；SDK 包给第三方同样的默认 -->
+    <PluginLicense Condition="'$(PluginLicense)' == ''">MIT</PluginLicense>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- src 下所有程序集自动带上契约声明和许可声明，插件工程不用再各写一份 -->
+    <AssemblyAttribute Include="DimensionalRadio.Plugins.PluginContractAttribute">
+      <_Parameter1>$(PluginContractVersion)</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>PluginLicense</_Parameter1>
+      <_Parameter2>$(PluginLicense)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

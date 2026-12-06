@@ -1,0 +1,96 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+
+namespace DimensionalRadio.App.Views;
+
+/// <summary>Markdown 文档弹窗：许可证、隐私政策这类一整篇的，渲染成排版好的文档滚着看。</summary>
+public partial class TextContentWindow : Window
+{
+    public TextContentWindow(string title, string content)
+    {
+        InitializeComponent();
+        TitleText.Text = title;
+        Viewer.Document = RenderMarkdown(content);
+    }
+
+    /// <summary>需要用户阅读并同意条款时使用：展示底部「取消 / 同意并安装」栏并返回确认结果。</summary>
+    public static bool ShowConsent(Window? owner, string title, string content, string acceptText = "同意并安装")
+    {
+        var window = new TextContentWindow(title, content)
+        {
+            Width = 620,
+            Height = 520
+        };
+        window.ConsentBar.Visibility = Visibility.Visible;
+        window.AcceptButton.Content = acceptText;
+        if (owner is not null) window.Owner = owner;
+
+        return window.ShowDialog() == true;
+    }
+
+    /// <summary>MD 转 FlowDocument，样式贴当前主题：正文跟界面字体同色，标题分层，链接用强调色。</summary>
+    internal static FlowDocument RenderMarkdown(string content)
+    {
+        var text = (Brush)Application.Current.FindResource("TextBrush");
+        var accent = (Brush)Application.Current.FindResource("AccentBrush");
+        var font = (FontFamily)Application.Current.FindResource("UiFont");
+
+        Style Heading(double size) => new(typeof(Paragraph))
+        {
+            Setters =
+            {
+                new Setter(TextElement.FontFamilyProperty, font),
+                new Setter(TextElement.FontSizeProperty, size),
+                new Setter(TextElement.FontWeightProperty, FontWeights.SemiBold),
+                new Setter(TextElement.ForegroundProperty, text),
+                new Setter(Block.MarginProperty, new Thickness(0, 16, 0, 8))
+            }
+        };
+
+        var markdown = new Markdown.Xaml.Markdown
+        {
+            DocumentStyle = new(typeof(FlowDocument))
+            {
+                Setters =
+                {
+                    new Setter(FlowDocument.FontFamilyProperty, font),
+                    new Setter(FlowDocument.FontSizeProperty, 12.5),
+                    new Setter(FlowDocument.ForegroundProperty, text)
+                }
+            },
+            Heading1Style = Heading(19),
+            Heading2Style = Heading(16),
+            Heading3Style = Heading(14),
+            Heading4Style = Heading(13),
+            LinkStyle = new(typeof(Hyperlink))
+            {
+                Setters = { new Setter(TextElement.ForegroundProperty, accent) }
+            }
+        };
+
+        var document = markdown.Transform(content);
+        document.PagePadding = new Thickness(0);
+
+        // 正文行高统一 20，标题样式自己带 margin，这里只管普通段落和列表项
+        foreach (var block in document.Blocks)
+        {
+            if (block is Paragraph paragraph) paragraph.LineHeight = 20;
+            else if (block is List list)
+                foreach (var item in list.ListItems)
+                    foreach (var inner in item.Blocks.OfType<Paragraph>())
+                        inner.LineHeight = 20;
+        }
+
+        return document;
+    }
+
+    private void AcceptClicked(object sender, RoutedEventArgs e)
+    {
+        DialogResult = true;
+        Close();
+    }
+
+    private void CloseClicked(object sender, RoutedEventArgs e) => Close();
+}

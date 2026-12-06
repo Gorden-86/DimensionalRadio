@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DimensionalRadio.App/DimensionalRadio.App.csproj" />
+    <Project Path="src/DimensionalRadio.Core/DimensionalRadio.Core.csproj" />
+    <Project Path="src/DimensionalRadio.Plugin.Abstractions/DimensionalRadio.Plugin.Abstractions.csproj" />
+    <Project Path="src/DimensionalRadio.Plugins.Bilibili/DimensionalRadio.Plugins.Bilibili.csproj" />
+    <Project Path="src/DimensionalRadio.Plugins.DynamicWeather/DimensionalRadio.Plugins.DynamicWeather.csproj" />
+    <Project Path="src/DimensionalRadio.Plugins.Lyrics/DimensionalRadio.Plugins.Lyrics.csproj" />
+    <Project Path="src/DimensionalRadio.Plugins.LyricsOffset/DimensionalRadio.Plugins.LyricsOffset.csproj" />
+    <Project Path="src/DimensionalRadio.Plugins.LyricsPanel/DimensionalRadio.Plugins.LyricsPanel.csproj" />
+    <Project Path="src/DimensionalRadio.Plugins.MediaCard/DimensionalRadio.Plugins.MediaCard.csproj" />
+    <Project Path="src/DimensionalRadio.Plugins.NixieClock/DimensionalRadio.Plugins.NixieClock.csproj" />
+    <Project Path="src/DimensionalRadio.Plugins.Spectrum/DimensionalRadio.Plugins.Spectrum.csproj" />
+    <Project Path="src/DimensionalRadio.Plugins.SystemMonitor/DimensionalRadio.Plugins.SystemMonitor.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DimensionalRadio.Core.Tests/DimensionalRadio.Core.Tests.csproj" />
+  </Folder>
+</Solution>

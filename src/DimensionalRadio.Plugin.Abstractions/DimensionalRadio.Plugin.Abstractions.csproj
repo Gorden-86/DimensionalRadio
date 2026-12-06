@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DimensionalRadio.Plugins</RootNamespace>
+    <!--
+      这就是插件开发 SDK：第三方引用这一个包，实现 IRadioPlugin 的能力接口就能被主程序加载。
+      包版本独立于契约版本走（1.0/1.1/1.2/1.3 已经发过），契约版本在 src/Directory.Build.props 里。
+    -->
+    <PackageId>DimensionalRadio.Plugin.Abstractions</PackageId>
+    <Version>1.4.1</Version>
+    <Authors>Dimensional Radio</Authors>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <Description>次元电台插件开发契约。实现 IRadioPlugin 的能力接口（歌词、字幕导入、视频源、扫码登录、桌面面板、位置锁定与窗口注册），打包后即可被主程序加载。</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <IncludeSymbols>false</IncludeSymbols>
+  </PropertyGroup>
+
+  <!--
+    给 NuGet 包塞一个 build targets：第三方插件引用这个包时，编译自动打上契约声明，
+    作者不用在自己 csproj 里写 AssemblyAttribute。声明数字取自 src/Directory.Build.props。
+    主仓里的插件工程不走 NuGet（ProjectReference），由 props 统一注入，两边不会重复。
+  -->
+  <ItemGroup>
+    <Content Include="$(IntermediateOutputPath)contract.targets"
+             Pack="true" PackagePath="build\DimensionalRadio.Plugin.Abstractions.targets"
+             Visible="false" />
+  </ItemGroup>
+
+  <Target Name="GenerateContractTargets" BeforeTargets="GenerateNuspec">
+    <ItemGroup>
+      <ContractTargetLine Include="&lt;Project&gt;" />
+      <ContractTargetLine Include="  &lt;PropertyGroup&gt;" />
+      <ContractTargetLine Include="    &lt;PluginLicense Condition=&quot;'%24(PluginLicense)' == ''&quot;&gt;MIT&lt;/PluginLicense&gt;" />
+      <ContractTargetLine Include="  &lt;/PropertyGroup&gt;" />
+      <ContractTargetLine Include="  &lt;ItemGroup&gt;" />
+      <ContractTargetLine Include="    &lt;AssemblyAttribute Include=&quot;DimensionalRadio.Plugins.PluginContractAttribute&quot;&gt;" />
+      <ContractTargetLine Include="      &lt;_Parameter1&gt;$(PluginContractVersion)&lt;/_Parameter1&gt;" />
+      <ContractTargetLine Include="    &lt;/AssemblyAttribute&gt;" />
+      <ContractTargetLine Include="    &lt;AssemblyAttribute Include=&quot;System.Reflection.AssemblyMetadataAttribute&quot;&gt;" />
+      <ContractTargetLine Include="      &lt;_Parameter1&gt;PluginLicense&lt;/_Parameter1&gt;" />
+      <ContractTargetLine Include="      &lt;_Parameter2&gt;%24(PluginLicense)&lt;/_Parameter2&gt;" />
+      <ContractTargetLine Include="    &lt;/AssemblyAttribute&gt;" />
+      <ContractTargetLine Include="  &lt;/ItemGroup&gt;" />
+      <ContractTargetLine Include="&lt;/Project&gt;" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)contract.targets" Lines="@(ContractTargetLine)" Overwrite="true" Encoding="UTF-8" />
+  </Target>
+
+</Project>

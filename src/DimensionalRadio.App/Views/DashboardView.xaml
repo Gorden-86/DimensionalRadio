@@ -1,0 +1,293 @@
+<UserControl x:Class="DimensionalRadio.App.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+
+    <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
+                  HorizontalContentAlignment="Stretch">
+        <StackPanel Margin="36,8,34,36">
+
+            <!-- ============ 上排：视觉场景 × 听觉曲目 双联 Bento Hero ============ -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.45*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 左上主卡：当前桌面场景舞台（用圆角 OpacityMask 真正裁切内部极光与预览图） -->
+                <Grid Grid.Column="0" Height="276">
+                    <Border x:Name="HeroClipMask" CornerRadius="16" Background="#FFFFFF" />
+                    <Border Style="{StaticResource Card}" Padding="0" Background="#131620">
+                        <Border.OpacityMask>
+                            <VisualBrush Visual="{Binding ElementName=HeroClipMask}" />
+                        </Border.OpacityMask>
+                        <Grid>
+                        <!-- 无预览图时的深邃极光底纹 -->
+                        <Ellipse Width="420" Height="420" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                 Margin="0,-180,-110,0">
+                            <Ellipse.Fill>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#446E78FF" Offset="0" />
+                                    <GradientStop Color="#006E78FF" Offset="1" />
+                                </RadialGradientBrush>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                        <Ellipse Width="320" Height="320" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                 Margin="-100,0,0,-140">
+                            <Ellipse.Fill>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#335AB8FF" Offset="0" />
+                                    <GradientStop Color="#005AB8FF" Offset="1" />
+                                </RadialGradientBrush>
+                            </Ellipse.Fill>
+                        </Ellipse>
+
+                        <!-- 场景预览画面 -->
+                        <Rectangle RadiusX="16" RadiusY="16" Opacity="0.68"
+                                   Visibility="{Binding HasScenePreview, Converter={StaticResource BoolToVisibility}}">
+                            <Rectangle.Fill>
+                                <ImageBrush ImageSource="{Binding ScenePreview}" Stretch="UniformToFill" />
+                            </Rectangle.Fill>
+                        </Rectangle>
+
+                        <!-- 顶部状态胶囊 -->
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="20,18">
+                            <Border Background="#A610121A" CornerRadius="12" Padding="11,5">
+                                <TextBlock Text="当前桌面场景" FontSize="11.5" Foreground="#E4E6F0" />
+                            </Border>
+                            <Border Background="#A610121A" CornerRadius="12" Padding="11,5" Margin="8,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{DynamicResource OkBrush}" />
+                                    <TextBlock Text="{Binding SceneBackend}" FontSize="11.5" Foreground="#E4E6F0" Margin="7,0,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 底部渐隐信息与操作 -->
+                        <Border VerticalAlignment="Bottom" Padding="22,64,22,20" CornerRadius="0,0,16,16">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00101116" Offset="0" />
+                                    <GradientStop Color="#E8101116" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding SceneName}" FontSize="24" FontWeight="Bold"
+                                               Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <TextBlock Text="{Binding SceneWork}" FontSize="12.5" Foreground="#D4D7E4"
+                                                   FontWeight="SemiBold" Margin="0,0,10,0" />
+                                        <TextBlock Text="{Binding SceneHint}" FontSize="12" Foreground="#9EA3B5"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <Button Grid.Column="1" VerticalAlignment="Bottom" Style="{StaticResource GhostButton}"
+                                        Background="#2EFFFFFF" Padding="14,8"
+                                        Command="{Binding OpenScenesCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="管理场景" Foreground="#FFFFFF" FontSize="12.5" VerticalAlignment="Center" />
+                                        <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                                   Foreground="#FFFFFF" VerticalAlignment="Center" Margin="6,1,0,0" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- 右上副卡：正在播放与识别速览（与左卡等高对齐） -->
+                <Border Grid.Column="2" Style="{StaticResource Card}" Padding="22,20" Height="276">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- 顶行：状态胶囊 + 场景库入口 -->
+                        <Grid Grid.Row="0">
+                            <Border HorizontalAlignment="Left" Background="{DynamicResource AccentSoftBrush}"
+                                    CornerRadius="11" Padding="10,4">
+                                <TextBlock Text="{Binding PlaybackText}" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                            </Border>
+                            <Button HorizontalAlignment="Right" Style="{StaticResource GhostButton}"
+                                    Padding="10,4" FontSize="11.5" Content="场景库"
+                                    Command="{Binding OpenLibraryCommand}" />
+                        </Grid>
+
+                        <!-- 中上：封面 + 曲名/歌手 -->
+                        <Grid Grid.Row="1" Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="76" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Grid Grid.Column="0" Width="76" Height="76">
+                                <Border CornerRadius="12" Background="{DynamicResource PanelAltBrush}">
+                                    <TextBlock Text="♪" FontSize="22" Foreground="{DynamicResource MutedBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <Rectangle RadiusX="12" RadiusY="12"
+                                           Visibility="{Binding HasCover, Converter={StaticResource BoolToVisibility}}">
+                                    <Rectangle.Effect>
+                                        <DropShadowEffect BlurRadius="14" ShadowDepth="4" Opacity="0.28" />
+                                    </Rectangle.Effect>
+                                    <Rectangle.Fill>
+                                        <ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" />
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                            </Grid>
+
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding TrackTitle}" FontSize="17" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding TrackArtist}" FontSize="13" Foreground="{DynamicResource AccentBrush}"
+                                           Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding TrackMeta}" Style="{StaticResource Caption}"
+                                           Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Rectangle Grid.Row="2" Height="1" Fill="{DynamicResource BorderBrush}" VerticalAlignment="Center" />
+
+                        <!-- 底部：所属作品 & 识别命中两列指标 -->
+                        <Grid Grid.Row="3">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.2*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="所属作品" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Text="{Binding WorkName}" FontSize="14" FontWeight="SemiBold"
+                                           Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="识别状态" Style="{StaticResource SectionTitle}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                    <TextBlock Text="{Binding MatchText}" FontSize="14" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding ConfidenceText}" FontSize="12"
+                                               Foreground="{DynamicResource AccentBrush}" Margin="6,2,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ============ 下排：最近播放时间轴 ============ -->
+            <Border Style="{StaticResource Card}" Padding="22,20" Margin="0,16,0,0">
+                <StackPanel>
+                    <Grid Margin="0,0,0,10">
+                        <TextBlock Text="最近播放" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding RecentPlays}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="10" Padding="10,9" Margin="-10,2,-10,2">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="32" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Column="0" Width="26" Height="26" CornerRadius="7"
+                                                Background="{DynamicResource PanelAltBrush}" HorizontalAlignment="Left">
+                                            <TextBlock Text="♪" FontSize="11.5" Foreground="{DynamicResource AccentBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13.5" FontWeight="Medium"
+                                                   VerticalAlignment="Center" Margin="6,0,16,0"
+                                                   TextTrimming="CharacterEllipsis" />
+
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
+                                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="7,2">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding WorkName}" Value="">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding WorkName}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding WorkName}" FontSize="11"
+                                                           Foreground="{DynamicResource AccentBrush}"
+                                                           MaxWidth="140" TextTrimming="CharacterEllipsis" />
+                                            </Border>
+                                            <Border Background="{DynamicResource PanelAltBrush}" CornerRadius="6" Padding="7,2" Margin="6,0,0,0">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SceneName}" Value="">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding SceneName}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding SceneName}" FontSize="11"
+                                                           Foreground="{DynamicResource MutedBrush}"
+                                                           MaxWidth="150" TextTrimming="CharacterEllipsis" />
+                                            </Border>
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Column="3" Text="{Binding PlayedAt, StringFormat={}{0:HH:mm}}"
+                                                   FontSize="12" Foreground="{DynamicResource MutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel HorizontalAlignment="Center" Margin="0,20,0,14"
+                                Visibility="{Binding NoRecent, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="♪" FontSize="22" Foreground="{DynamicResource MutedBrush}" Opacity="0.5"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="还没有播放记录" Style="{StaticResource Caption}" Margin="0,6,0,0"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

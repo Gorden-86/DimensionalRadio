@@ -1,0 +1,140 @@
+<Window x:Class="DimensionalRadio.App.Views.VideoManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="管理下载视频"
+        Width="780" Height="600"
+        MinWidth="660" MinHeight="460"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource UiFont}"
+        ShowInTaskbar="False">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0"
+                            CornerRadius="0" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题栏 -->
+        <Grid Grid.Row="0" Margin="24,0,12,0" Height="52">
+            <TextBlock Text="管理下载视频" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Style="{StaticResource CloseCaptionButton}" Click="CloseClicked"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+            </Button>
+        </Grid>
+
+        <!-- 顶部统计与一键清理未绑定 -->
+        <Border Grid.Row="1" Margin="24,0,24,14" Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                CornerRadius="12" Padding="16,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="SummaryText" Text="正在扫描视频…" FontSize="13" FontWeight="Medium" />
+                    <TextBlock x:Name="StatusBanner" Style="{StaticResource Caption}" Margin="0,2,0,0"
+                               Visibility="Collapsed" />
+                </StackPanel>
+                <Button x:Name="OpenDirButton" Grid.Column="1" Content="打开目录" Style="{StaticResource GhostButton}"
+                        Padding="12,5" FontSize="12" Margin="0,0,8,0" Click="OpenDirectoryClicked" />
+                <Button x:Name="CleanUnusedButton" Grid.Column="2" Content="清理未绑定视频" Style="{StaticResource PrimaryButton}"
+                        Padding="14,5" FontSize="12" Click="CleanUnusedClicked" />
+            </Grid>
+        </Border>
+
+        <!-- 视频列表 -->
+        <ScrollViewer Grid.Row="2" Margin="24,0,24,20" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+            <Grid>
+                <TextBlock x:Name="EmptyHint" Text="下载目录中暂无视频文件" Style="{StaticResource Caption}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,60,0,0"
+                           Visibility="Collapsed" />
+
+                <ItemsControl x:Name="VideoList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource PanelBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    CornerRadius="12" Padding="12" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- 左侧预览图 -->
+                                    <Border Grid.Column="0" Width="120" Height="68" CornerRadius="8"
+                                            Background="{DynamicResource SurfaceBrush}" ClipToBounds="True">
+                                        <Grid>
+                                            <TextBlock Text="&#xE714;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                                                       Foreground="{DynamicResource MutedBrush}" Opacity="0.45"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- 中间信息 -->
+                                    <StackPanel Grid.Column="1" Margin="14,0,14,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding FileName}" FontSize="13.5" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding FullPath}" />
+
+                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding SizeText}" FontSize="12" FontWeight="Medium"
+                                                       Foreground="{DynamicResource AccentBrush}" />
+                                            <TextBlock Text="{Binding MetaText}" Style="{StaticResource Caption}"
+                                                       Margin="8,0,0,0" />
+                                        </StackPanel>
+
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <Border CornerRadius="6" Padding="7,2" Background="{Binding BadgeBackground}">
+                                                <TextBlock Text="{Binding BindingText}" FontSize="11"
+                                                           Foreground="{Binding BadgeForeground}"
+                                                           TextTrimming="CharacterEllipsis" MaxWidth="360" />
+                                            </Border>
+                                            <TextBlock Text="{Binding ActionStatus}" Style="{StaticResource Caption}"
+                                                       Margin="10,0,0,0" VerticalAlignment="Center"
+                                                       Visibility="{Binding HasActionStatus, Converter={StaticResource BoolToVisibility}}" />
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- 右侧操作 -->
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="预览" Style="{StaticResource GhostButton}"
+                                                Padding="10,5" FontSize="12" Margin="0,0,8,0"
+                                                IsEnabled="{Binding CanOperate}"
+                                                Click="PreviewClicked" Tag="{Binding}" />
+                                        <Button Content="降清晰度" Style="{StaticResource GhostButton}"
+                                                Padding="10,5" FontSize="12" Margin="0,0,8,0"
+                                                Visibility="{Binding CanRedownload, Converter={StaticResource BoolToVisibility}}"
+                                                IsEnabled="{Binding CanOperate}"
+                                                Click="CompressClicked" Tag="{Binding}" />
+                                        <Button Content="删除" Style="{StaticResource GhostButton}"
+                                                Padding="10,5" FontSize="12"
+                                                IsEnabled="{Binding CanOperate}"
+                                                Click="DeleteClicked" Tag="{Binding}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Window>

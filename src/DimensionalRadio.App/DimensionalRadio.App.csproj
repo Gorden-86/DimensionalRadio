@@ -1,0 +1,59 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DimensionalRadio.App</RootNamespace>
+    <AssemblyName>DimensionalRadio</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Markdown.Xaml 只发 netfx 目标，纯托管 WPF 代码，Core 上正常跑，NU1701 是已知的框架回退提示 -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Markdown.Xaml" Version="1.0.0" NoWarn="NU1701" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DimensionalRadio.Core\DimensionalRadio.Core.csproj" />
+    <!-- 歌词前景自适应、频谱视觉与桌面挂件共用同一套共享实现 -->
+    <Compile Include="..\DimensionalRadio.Plugins.Shared\AdaptiveLyrics.cs" Link="Shared\AdaptiveLyrics.cs" />
+    <Compile Include="..\DimensionalRadio.Plugins.Shared\SpectrumFollowers.cs" Link="Shared\SpectrumFollowers.cs" />
+    <Compile Include="..\DimensionalRadio.Plugins.Shared\SpectrumPresenter.cs" Link="Shared\SpectrumPresenter.cs" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <!-- 关于页要能直接打开这三份文件 -->
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\PRIVACY.md" Link="PRIVACY.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 四套配色，一套一个文件，改色或增删只动这个目录 -->
+    <None Include="Assets\palettes\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 内置经典 ACGN 曲目识别包 -->
+    <None Include="Assets\packs\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <!-- 只保证构建顺序，不在编译期引用插件类型 -->
+    <ProjectReference Include="..\DimensionalRadio.Plugins.Bilibili\DimensionalRadio.Plugins.Bilibili.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\DimensionalRadio.Plugins.Lyrics\DimensionalRadio.Plugins.Lyrics.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyPluginAssemblies" AfterTargets="Build;Publish">
+    <ItemGroup>
+      <!-- 插件本体、它的依赖，以及声明依赖的 deps.json（加载器靠它区分依赖和可疑文件） -->
+      <PluginAssemblies Include="$(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Bilibili\bin\$(Configuration)\$(TargetFramework)\*.dll;&#xD;&#xA;                                $(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Lyrics\bin\$(Configuration)\$(TargetFramework)\*.dll;&#xD;&#xA;                                $(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Bilibili\bin\$(Configuration)\$(TargetFramework)\*.deps.json;&#xD;&#xA;                                $(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Lyrics\bin\$(Configuration)\$(TargetFramework)\*.deps.json" Exclude="$(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Bilibili\bin\$(Configuration)\$(TargetFramework)\DimensionalRadio.Plugin.Abstractions.dll;&#xD;&#xA;                                 $(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Lyrics\bin\$(Configuration)\$(TargetFramework)\DimensionalRadio.Plugin.Abstractions.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginAssemblies)" DestinationFolder="$(OutDir)plugins" SkipUnchangedFiles="true" />
+    <Copy Condition="'$(PublishDir)' != ''" SourceFiles="@(PluginAssemblies)" DestinationFolder="$(PublishDir)plugins" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

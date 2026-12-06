@@ -1,0 +1,507 @@
+<UserControl x:Class="DimensionalRadio.App.Views.LibraryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+
+    <Grid Margin="34,6,30,24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="256" />
+            <ColumnDefinition Width="20" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ 左栏：作品目录（与设置页左栏视觉统一） ============ -->
+        <Border Grid.Column="0" Style="{StaticResource Card}" Padding="12,14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- 顶部搜索 -->
+                <TextBox Grid.Row="0" Style="{StaticResource InputBox}" Margin="0,0,0,10"
+                         Tag="搜索作品或别名…"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+
+                <!-- 作品列表 -->
+                <ListBox x:Name="WorkList" Grid.Row="1" Style="{StaticResource PlainList}" ItemsSource="{Binding Works}"
+                         SelectedItem="{Binding SelectedWork}"
+                         ScrollViewer.CanContentScroll="False"
+                         ScrollViewer.VerticalScrollBarVisibility="Hidden">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Margin" Value="0,0,0,4" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Root" Background="Transparent" CornerRadius="10" Padding="0">
+                                            <Grid MinHeight="50">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="3" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border x:Name="Indicator" Grid.Column="0" Width="3" Height="22" CornerRadius="1.5"
+                                                        VerticalAlignment="Center" Background="{DynamicResource AccentBrush}"
+                                                        Visibility="Collapsed" />
+                                                <ContentPresenter Grid.Column="1" Margin="10,8,10,8" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                                <Setter TargetName="Indicator" Property="Visibility" Value="Visible" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Work.Name}" FontSize="13.5" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" />
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <TextBlock Text="{Binding TrackCount, StringFormat={}{0} 首}" FontSize="11"
+                                               Foreground="{DynamicResource MutedBrush}" />
+                                    <TextBlock Text=" · " FontSize="11" Foreground="{DynamicResource MutedBrush}" />
+                                    <TextBlock Text="{Binding SceneCount, StringFormat={}{0} 个场景}" FontSize="11"
+                                               Foreground="{DynamicResource MutedBrush}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- 底部新建作品条 + 作品包导入/经典曲库 -->
+                <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                    <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,0,0,10" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Style="{StaticResource InputBox}" Tag="新作品名…"
+                                 Text="{Binding NewWorkName, UpdateSourceTrigger=PropertyChanged}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding CreateWorkCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Grid.Column="1" Content="新建" Style="{StaticResource GhostButton}"
+                                Padding="12,8" Margin="8,0,0,0"
+                                Command="{Binding CreateWorkCommand}" />
+                    </Grid>
+                    <Button Content="导入口令 / 作品包" Style="{StaticResource GhostButton}"
+                            Margin="0,8,0,0" Padding="8,6" FontSize="12"
+                            Command="{Binding OpenImportDialogCommand}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ============ 右栏：选中作品工作台（切作品时从右侧滑入） ============ -->
+        <Grid Grid.Column="2" ClipToBounds="True">
+            <Grid x:Name="WorkDetailRoot">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="WorkDetailSlide" X="0" />
+                </Grid.RenderTransform>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- 顶部开放式标题 + 分段胶囊切换（与设置页导航一致） -->
+                <Grid Grid.Row="0" Margin="2,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SelectedWork.Work.Name, FallbackValue=未选择作品}"
+                                   FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="10"
+                                Padding="10,3" Margin="12,0,0,0" VerticalAlignment="Center"
+                                Visibility="{Binding HasFeedback, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{Binding Feedback}" FontSize="11.5"
+                                       Foreground="{DynamicResource AccentBrush}" />
+                        </Border>
+                    </StackPanel>
+
+                    <Border Grid.Column="1" Background="{DynamicResource PanelBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="10" Padding="4" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="场景" Command="{Binding SwitchToScenesCommand}" Padding="16,6" FontSize="13">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                        <Setter Property="BorderThickness" Value="0" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShowScenesTab}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="歌曲与作品" Command="{Binding SwitchToWorkCommand}" Padding="16,6" FontSize="13" Margin="4,0,0,0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                        <Setter Property="BorderThickness" Value="0" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShowWorkTab}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ============ Tab 1：场景（顶部横向场景胶囊条 + 全宽舒展编辑卡） ============ -->
+                <Grid x:Name="ScenesTabRoot" Grid.Row="1"
+                      Visibility="{Binding ShowScenesTab, Converter={StaticResource BoolToVisibility}}">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="ScenesTabSlide" Y="0" />
+                    </Grid.RenderTransform>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 横向场景切换条 + 新建场景 -->
+                    <Border Grid.Row="0" Style="{StaticResource Card}" Padding="14,12" Margin="0,0,0,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <ListBox Grid.Column="0" Style="{StaticResource PlainList}"
+                                     ItemsSource="{Binding Scenes}" SelectedItem="{Binding SelectedScene}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                        <Setter Property="Cursor" Value="Hand" />
+                                        <Setter Property="Margin" Value="0,0,8,0" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="Pill" Background="{DynamicResource PanelAltBrush}"
+                                                            BorderBrush="Transparent" BorderThickness="1"
+                                                            CornerRadius="10" Padding="12,7">
+                                                        <ContentPresenter VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                                            <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="6" Height="6" VerticalAlignment="Center" Margin="0,0,7,0">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Fill" Value="{DynamicResource OkBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                                                                <Setter Property="Fill" Value="{DynamicResource MutedBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+                                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5"
+                                                    Padding="5,1" Margin="7,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding IsDefault, Converter={StaticResource BoolToVisibility}}">
+                                                <TextBlock Text="默认" FontSize="10" Foreground="{DynamicResource AccentBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBox Width="136" Style="{StaticResource InputBox}" Tag="新场景名…"
+                                         Text="{Binding NewSceneName, UpdateSourceTrigger=PropertyChanged}">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding CreateSceneCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                                <Button Content="新建场景" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Padding="12,8"
+                                        Command="{Binding CreateSceneCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- 全宽场景编辑卡：顶部固定操作栏 + 精简资源区 + 独立滚动绑定歌曲区 -->
+                    <Border Grid.Row="1" Style="{StaticResource Card}" Padding="24,18">
+                        <Grid IsEnabled="{Binding HasSceneSelection}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <!-- 顶部固定操作栏：歌再多也不用下滑就能直接应用 / 保存 / 删除 -->
+                            <StackPanel Grid.Row="0">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                        <Button Content="应用到桌面" Style="{StaticResource PrimaryButton}"
+                                                Command="{Binding ApplySceneCommand}" IsEnabled="{Binding HasResource}" />
+                                        <Button Content="保存场景" Style="{StaticResource GhostButton}" Margin="8,0,0,0"
+                                                Command="{Binding SaveSceneCommand}" />
+                                        <Button Content="复制口令" Style="{StaticResource GhostButton}" Margin="8,0,0,0"
+                                                Command="{Binding CopySceneShareCodeCommand}" />
+                                        <Button Content="离线打包" Style="{StaticResource GhostButton}" Margin="8,0,0,0"
+                                                Command="{Binding ExportSceneFullPackCommand}" />
+                                    </StackPanel>
+                                    <Button HorizontalAlignment="Right" Content="删除场景" Style="{StaticResource DangerButton}"
+                                            Command="{Binding DeleteSceneCommand}" />
+                                </Grid>
+                                <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,14,0,16" />
+                            </StackPanel>
+
+                            <!-- 表单区：名称 + 类型 + 统一画面文件（本地浏览 / 从 B 站加载） + 开关 -->
+                            <StackPanel Grid.Row="1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="160" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="场景名" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                        <TextBox Style="{StaticResource InputBox}" Tag="给这个场景起个名字…"
+                                                 Text="{Binding EditSceneName, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="画面类型" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                        <ComboBox Style="{StaticResource Dropdown}" ItemsSource="{Binding ResourceTypes}"
+                                                  SelectedItem="{Binding EditSceneType}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="画面文件" Style="{StaticResource SectionTitle}" Margin="0,14,0,6" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Style="{StaticResource InputBox}" Tag="本地视频 / 图片 / 网页路径…"
+                                             Text="{Binding EditScenePath, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button Grid.Column="1" Content="预览" Style="{StaticResource GhostButton}" Margin="8,0,0,0"
+                                            Command="{Binding PreviewResourceCommand}"
+                                            Visibility="{Binding CanPreviewResource, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Grid.Column="2" Content="浏览…" Style="{StaticResource GhostButton}" Margin="8,0,0,0"
+                                            Command="{Binding BrowseResourceCommand}" />
+                                    <Button Grid.Column="3" Content="{Binding VideoSourceLabel}" Style="{StaticResource GhostButton}"
+                                            Margin="8,0,0,0" Command="{Binding OpenBiliPickerCommand}"
+                                            Visibility="{Binding HasVideoSource, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                    <CheckBox Style="{StaticResource Check}" Content="参与自动切换" IsChecked="{Binding EditSceneEnabled}" />
+                                    <CheckBox Style="{StaticResource Check}" Content="设为该作品默认场景" IsChecked="{Binding EditSceneDefault}"
+                                              Margin="28,0,0,0" />
+                                </StackPanel>
+
+                                <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,16,0,12" />
+                            </StackPanel>
+
+                            <!-- 绑定歌曲：独占卡片剩余高度并内部滚动，防止长列表撑爆整页 -->
+                            <Grid Grid.Row="2">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Text="绑定歌曲" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Choices.Count, StringFormat={}（共 {0} 首）}" FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                                </StackPanel>
+
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                              HorizontalContentAlignment="Stretch">
+                                    <ItemsControl ItemsSource="{Binding Choices}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Style="{StaticResource Check}" IsChecked="{Binding IsSelected}" Margin="0,4">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Track.Title}" FontSize="13" />
+                                                        <TextBlock Text=" · " Foreground="{DynamicResource MutedBrush}" />
+                                                        <TextBlock Text="{Binding Track.Artist}" FontSize="11.5"
+                                                                   Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </CheckBox>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- ============ Tab 2：歌曲与作品（宽屏对称双栏卡片） ============ -->
+                <Grid x:Name="WorkTabRoot" Grid.Row="1" IsEnabled="{Binding HasWorkSelection}"
+                      Visibility="{Binding ShowWorkTab, Converter={StaticResource BoolToVisibility}}">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="WorkTabSlide" Y="0" />
+                    </Grid.RenderTransform>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="1.25*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 左卡：作品信息 -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Padding="22,20" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="作品信息" Style="{StaticResource SectionTitle}" />
+
+                            <TextBlock Text="作品名" Style="{StaticResource Caption}" Margin="0,14,0,6" />
+                            <TextBox Style="{StaticResource InputBox}" Tag="作品名称…"
+                                     Text="{Binding EditWorkName, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <TextBlock Text="原名" Style="{StaticResource Caption}" Margin="0,14,0,6" />
+                            <TextBox Style="{StaticResource InputBox}" Tag="外文原名（选填）…"
+                                     Text="{Binding EditWorkOriginal, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <TextBlock Text="别名（一行一个）" Style="{StaticResource Caption}" Margin="0,14,0,6" />
+                            <TextBox Style="{StaticResource InputBox}" Height="96" AcceptsReturn="True" TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto" Tag="每行一个别名…"
+                                     Text="{Binding EditWorkAliases, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <Grid Margin="0,20,0,0">
+                                <Button HorizontalAlignment="Left" Content="保存作品" Style="{StaticResource PrimaryButton}"
+                                        Command="{Binding SaveWorkCommand}" />
+                                <Button HorizontalAlignment="Right" Content="删除作品" Style="{StaticResource DangerButton}"
+                                        Command="{Binding DeleteWorkCommand}" />
+                            </Grid>
+
+                            <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,18,0,14" />
+                            <TextBlock Text="整部作品分享" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="复制口令" Style="{StaticResource GhostButton}"
+                                        Padding="10,7" FontSize="12.5" Command="{Binding CopyWorkShareCodeCommand}" />
+                                <Button Grid.Column="2" Content="离线完整包" Style="{StaticResource GhostButton}"
+                                        Padding="10,7" FontSize="12.5" Command="{Binding ExportFullPackCommand}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 右卡：关联歌曲 -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="22,20">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Text="关联歌曲" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+
+                            <ListBox Grid.Row="1" Style="{StaticResource PlainList}" ItemsSource="{Binding Tracks}"
+                                     SelectedItem="{Binding SelectedTrack}"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Medium"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Artist}" FontSize="11.5"
+                                                           Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding SourceName}" FontSize="11"
+                                                       Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <!-- 添加歌曲 -->
+                            <Grid Grid.Row="2" Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Style="{StaticResource InputBox}" Tag="歌曲名…"
+                                         Text="{Binding NewTrackTitle, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Grid.Column="2" Style="{StaticResource InputBox}" Tag="歌手…"
+                                         Text="{Binding NewTrackArtist, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Grid.Column="3" Content="添加" Style="{StaticResource GhostButton}" Margin="8,0,0,0"
+                                        Command="{Binding AddTrackCommand}" />
+                            </Grid>
+
+                            <!-- 选中歌曲别名编辑与移除 -->
+                            <Grid Grid.Row="3" Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Style="{StaticResource InputBox}" Height="64" AcceptsReturn="True" TextWrapping="Wrap"
+                                         Tag="选中歌曲的别名，一行一个…"
+                                         Text="{Binding TrackAliases, UpdateSourceTrigger=PropertyChanged}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="10,0,0,0">
+                                    <Button Content="保存别名" Style="{StaticResource GhostButton}"
+                                            Command="{Binding SaveTrackAliasesCommand}" />
+                                    <Button Content="移除歌曲" Style="{StaticResource DangerButton}" Margin="0,6,0,0"
+                                            Command="{Binding RemoveTrackCommand}" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

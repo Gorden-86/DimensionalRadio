@@ -1,0 +1,647 @@
+{
+  "SchemaVersion": 1,
+  "Name": "经典 ACGN 曲目识别包",
+  "Author": "DimensionalRadio",
+  "Description": "收录 55+ 部经典动画与游戏作品及 220+ 首代表 OP/ED/插曲/OST，导入后自动识别曲目归属。",
+  "Works": [
+    {
+      "Name": "凉宫春日的忧郁",
+      "OriginalName": "涼宮ハルヒの憂鬱",
+      "Aliases": ["凉宫春日", "涼宮ハルヒの憂鬱", "The Melancholy of Haruhi Suzumiya"],
+      "Tracks": [
+        { "Title": "God knows...", "Artist": "平野綾", "Album": "涼宮ハルヒの詰合" },
+        { "Title": "Lost my music", "Artist": "平野綾", "Album": "涼宮ハルヒの詰合" },
+        { "Title": "ハレ晴レユカイ", "Artist": "平野綾", "Album": "ハレ晴レユカイ", "Aliases": ["晴天好心情"] },
+        { "Title": "冒険でしょでしょ?", "Artist": "平野綾", "Album": "冒険でしょでしょ?", "Aliases": ["是冒险对吧对吧"] },
+        { "Title": "Super Driver", "Artist": "平野綾", "Album": "Super Driver" }
+      ]
+    },
+    {
+      "Name": "Love Live!",
+      "OriginalName": "ラブライブ!",
+      "Aliases": ["LoveLive!", "μ's", "Aqours", "ラブライブ!", "拉拉"],
+      "Tracks": [
+        { "Title": "Snow halation", "Artist": "μ's", "Album": "Snow halation", "Aliases": ["雪色光晕"] },
+        { "Title": "僕らは今のなかで", "Artist": "μ's", "Album": "僕らは今のなかで", "Aliases": ["我们在当下之中"] },
+        { "Title": "START:DASH!!", "Artist": "μ's", "Album": "START:DASH!!" },
+        { "Title": "夏色えがおで1,2,Jump!", "Artist": "μ's", "Album": "夏色えがおで1,2,Jump!" },
+        { "Title": "それは僕たちの奇跡", "Artist": "μ's", "Album": "それは僕たちの奇跡", "Aliases": ["那是我们的奇迹"] },
+        { "Title": "Wonderful Rush", "Artist": "μ's", "Album": "Wonderful Rush" },
+        { "Title": "僕たちはひとつの光", "Artist": "μ's", "Album": "僕たちはひとつの光", "Aliases": ["我们是合而为一的光芒"] },
+        { "Title": "青空Jumping Heart", "Artist": "Aqours", "Album": "青空Jumping Heart" }
+      ]
+    },
+    {
+      "Name": "潜行吧！奈亚子",
+      "OriginalName": "這いよれ! ニャル子さん",
+      "Aliases": ["奈亚子", "這いよれ! ニャル子さん", "Nyaruko"],
+      "Tracks": [
+        { "Title": "太陽曰く燃えよカオス", "Artist": "後ろから這いより隊G", "Album": "太陽曰く燃えよカオス", "Aliases": ["太阳曰燃烧吧混沌"] },
+        { "Title": "恋は渾沌の隷也", "Artist": "後ろから這いより隊G", "Album": "恋は渾沌の隷也", "Aliases": ["恋爱是混沌的奴隶"] },
+        { "Title": "ずっと Be with you", "Artist": "RAMMに這いよるニャル子さん", "Album": "ずっと Be with you" }
+      ]
+    },
+    {
+      "Name": "黑之契约者",
+      "OriginalName": "DARKER THAN BLACK -黒の契約者-",
+      "Aliases": ["DARKER THAN BLACK", "李舜生", "黑之契约者 流星的双子", "DTB"],
+      "Tracks": [
+        { "Title": "HOWLING", "Artist": "abingdon boys school", "Album": "HOWLING" },
+        { "Title": "ツキアカリ", "Artist": "Rie fu", "Album": "ツキアカリ", "Aliases": ["月光"] },
+        { "Title": "覚醒ヒロイズム", "Artist": "アンティック-珈琲店-", "Album": "覚醒ヒロイズム", "Aliases": ["觉醒英雄主义"] },
+        { "Title": "ツキアカリのミチシルベ", "Artist": "ステレオポニー", "Album": "ツキアカリのミチシルベ", "Aliases": ["月光的指引"] },
+        { "Title": "Dreams", "Artist": "HIGH and MIGHTY COLOR", "Album": "Dreams" }
+      ]
+    },
+    {
+      "Name": "罪恶王冠",
+      "OriginalName": "ギルティクラウン",
+      "Aliases": ["Guilty Crown", "ギルティクラウン", "楪祈", "蝶祈", "EGOIST"],
+      "Tracks": [
+        { "Title": "My Dearest", "Artist": "supercell", "Album": "My Dearest" },
+        { "Title": "The Everlasting Guilty Crown", "Artist": "EGOIST", "Album": "The Everlasting Guilty Crown" },
+        { "Title": "Departures ~あなたにおくるアイの歌~", "Artist": "EGOIST", "Album": "Extra terrestrial Biological Entities", "Aliases": ["Departures"] },
+        { "Title": "Euterpe", "Artist": "EGOIST", "Album": "Extra terrestrial Biological Entities", "Aliases": ["エウテルペ"] },
+        { "Title": "Planetes", "Artist": "EGOIST", "Album": "Extra terrestrial Biological Entities" },
+        { "Title": "βίος", "Artist": "澤野弘之", "Album": "GUILTY CROWN ORIGINAL SOUNDTRACK", "Aliases": ["拔剑神曲", "Bios"] },
+        { "Title": "Release My Soul", "Artist": "澤野弘之", "Album": "GUILTY CROWN ORIGINAL SOUNDTRACK" },
+        { "Title": "Krone", "Artist": "澤野弘之", "Album": "GUILTY CROWN ORIGINAL SOUNDTRACK" }
+      ]
+    },
+    {
+      "Name": "CLANNAD",
+      "OriginalName": "CLANNAD",
+      "Aliases": ["团子大家族", "クラナド", "CLANNAD AFTER STORY"],
+      "Tracks": [
+        { "Title": "だんご大家族", "Artist": "茶太", "Album": "CLANNAD Original Soundtrack", "Aliases": ["团子大家族"] },
+        { "Title": "時を刻む唄", "Artist": "Lia", "Album": "時を刻む唄 / TORCH", "Aliases": ["铭刻时间的歌"] },
+        { "Title": "メグメル", "Artist": "eufonius", "Album": "CLANNAD Original Soundtrack" },
+        { "Title": "小さなてのひら", "Artist": "riya", "Album": "CLANNAD Original Soundtrack", "Aliases": ["小小的手心"] },
+        { "Title": "汐", "Artist": "戸越まごめ", "Album": "CLANNAD Original Soundtrack" }
+      ]
+    },
+    {
+      "Name": "轻音少女",
+      "OriginalName": "けいおん!",
+      "Aliases": ["K-ON!", "K-ON!!", "けいおん!", "けいおん!!"],
+      "Tracks": [
+        { "Title": "Don't say \"lazy\"", "Artist": "桜高軽音部", "Album": "Don't say \"lazy\"" },
+        { "Title": "Cagayake!GIRLS", "Artist": "桜高軽音部", "Album": "Cagayake!GIRLS" },
+        { "Title": "ふわふわ時間", "Artist": "放課後ティータイム", "Album": "ふわふわ時間", "Aliases": ["轻飘飘时间"] },
+        { "Title": "NO,Thank You!", "Artist": "放課後ティータイム", "Album": "NO,Thank You!" },
+        { "Title": "天使にふれたよ!", "Artist": "放課後ティータイム", "Album": "放課後ティータイムII", "Aliases": ["相遇天使"] },
+        { "Title": "GO! GO! MANIAC", "Artist": "放課後ティータイム", "Album": "GO! GO! MANIAC" }
+      ]
+    },
+    {
+      "Name": "孤独摇滚！",
+      "OriginalName": "ぼっち・ざ・ろっく！",
+      "Aliases": ["孤独摇滚", "Bocchi the Rock!", "ぼっち・ざ・ろっく！", "结束乐队"],
+      "Tracks": [
+        { "Title": "青春コンプレックス", "Artist": "結束バンド", "Album": "結束バンド", "Aliases": ["青春情结"] },
+        { "Title": "ギターと孤独と蒼い惑星", "Artist": "結束バンド", "Album": "結束バンド", "Aliases": ["吉他与孤独与蓝色星球"] },
+        { "Title": "あのバンド", "Artist": "結束バンド", "Album": "結束バンド", "Aliases": ["那个乐队"] },
+        { "Title": "星座になれたら", "Artist": "結束バンド", "Album": "結束バンド", "Aliases": ["如果能化作星座"] },
+        { "Title": "忘れてやらない", "Artist": "結束バンド", "Album": "結束バンド", "Aliases": ["绝不会忘记"] },
+        { "Title": "カラカラ", "Artist": "結束バンド", "Album": "結束バンド" }
+      ]
+    },
+    {
+      "Name": "BanG Dream! It's MyGO!!!!!",
+      "OriginalName": "BanG Dream! It's MyGO!!!!!",
+      "Aliases": ["MyGO!!!!!", "MyGO", "迷途之子", "BanG Dream!"],
+      "Tracks": [
+        { "Title": "壱雫空", "Artist": "MyGO!!!!!", "Album": "壱雫空", "Aliases": ["壹雫空"] },
+        { "Title": "碧天伴走", "Artist": "MyGO!!!!!", "Album": "迷跡波" },
+        { "Title": "春日影", "Artist": "MyGO!!!!!", "Album": "迷跡波" },
+        { "Title": "詩超絆", "Artist": "MyGO!!!!!", "Album": "迷跡波", "Aliases": ["诗超绊"] },
+        { "Title": "迷星叫", "Artist": "MyGO!!!!!", "Album": "迷星叫" },
+        { "Title": "影色舞", "Artist": "MyGO!!!!!", "Album": "迷跡波" }
+      ]
+    },
+    {
+      "Name": "物语系列",
+      "OriginalName": "化物語",
+      "Aliases": ["化物語", "伪物语", "Monogatari", "物語シリーズ"],
+      "Tracks": [
+        { "Title": "恋愛サーキュレーション", "Artist": "花澤香菜", "Album": "化物語音楽全集", "Aliases": ["恋爱循环"] },
+        { "Title": "君の知らない物語", "Artist": "supercell", "Album": "君の知らない物語", "Aliases": ["你不知道的故事"] },
+        { "Title": "白金ディスコ", "Artist": "井口裕香", "Album": "偽物語", "Aliases": ["白金迪斯科"] },
+        { "Title": "staple stable", "Artist": "斎藤千和", "Album": "化物語音楽全集" }
+      ]
+    },
+    {
+      "Name": "Fate 系列",
+      "OriginalName": "Fate/stay night",
+      "Aliases": ["Fate/Zero", "Fate/stay night", "Fate/Grand Order", "FGO", "型月"],
+      "Tracks": [
+        { "Title": "oath sign", "Artist": "LiSA", "Album": "oath sign" },
+        { "Title": "to the beginning", "Artist": "Kalafina", "Album": "to the beginning" },
+        { "Title": "Brave Shine", "Artist": "Aimer", "Album": "Brave Shine" },
+        { "Title": "ideal white", "Artist": "綾野ましろ", "Album": "ideal white" },
+        { "Title": "disillusion", "Artist": "タイナカサチ", "Album": "disillusion" },
+        { "Title": "Emiya", "Artist": "川井憲次", "Album": "Fate/stay night Original Soundtrack" }
+      ]
+    },
+    {
+      "Name": "叛逆的鲁路修",
+      "OriginalName": "コードギアス 反逆のルルーシュ",
+      "Aliases": ["Code Geass", "鲁路修", "コードギアス"],
+      "Tracks": [
+        { "Title": "COLORS", "Artist": "FLOW", "Album": "COLORS" },
+        { "Title": "モザイクカケラ", "Artist": "SunSet Swish", "Album": "モザイクカケラ", "Aliases": ["马赛克碎片"] },
+        { "Title": "WORLD END", "Artist": "FLOW", "Album": "WORLD END" },
+        { "Title": "Continued Story", "Artist": "黒石ひとみ", "Album": "Code Geass Original Soundtrack" }
+      ]
+    },
+    {
+      "Name": "魔法少女小圆",
+      "OriginalName": "魔法少女まどか☆マギカ",
+      "Aliases": ["まどか☆マギカ", "Puella Magi Madoka Magica", "小圆"],
+      "Tracks": [
+        { "Title": "コネクト", "Artist": "ClariS", "Album": "コネクト", "Aliases": ["Connect"] },
+        { "Title": "Magia", "Artist": "Kalafina", "Album": "Magia" },
+        { "Title": "ルミナス", "Artist": "ClariS", "Album": "ルミナス" },
+        { "Title": "Sis puella magica!", "Artist": "梶浦由記", "Album": "魔法少女まどか☆マギカ Original Soundtrack" },
+        { "Title": "Decretum", "Artist": "梶浦由記", "Album": "魔法少女まどか☆マギカ Original Soundtrack" }
+      ]
+    },
+    {
+      "Name": "命运石之门",
+      "OriginalName": "STEINS;GATE",
+      "Aliases": ["Steins;Gate", "シュタインズ・ゲート", "石头门"],
+      "Tracks": [
+        { "Title": "Hacking to the Gate", "Artist": "いとうかなこ", "Album": "Hacking to the Gate" },
+        { "Title": "スカイクラッドの観測者", "Artist": "いとうかなこ", "Album": "スカイクラッドの観測者" },
+        { "Title": "Gate of Steiner", "Artist": "阿保剛", "Album": "STEINS;GATE Original Soundtrack" },
+        { "Title": "ファティマ", "Artist": "いとうかなこ", "Album": "ファティマ", "Aliases": ["Fatima"] }
+      ]
+    },
+    {
+      "Name": "新世纪福音战士",
+      "OriginalName": "新世紀エヴァンゲリオン",
+      "Aliases": ["EVA", "Evangelion", "新世紀エヴァンゲリオン"],
+      "Tracks": [
+        { "Title": "残酷な天使のテーゼ", "Artist": "高橋洋子", "Album": "残酷な天使のテーゼ", "Aliases": ["残酷天使的行动纲领"] },
+        { "Title": "Beautiful World", "Artist": "宇多田ヒカル", "Album": "Beautiful World" },
+        { "Title": "One Last Kiss", "Artist": "宇多田ヒカル", "Album": "One Last Kiss" },
+        { "Title": "Komm, süsser Tod", "Artist": "ARIANNE", "Album": "THE END OF EVANGELION" }
+      ]
+    },
+    {
+      "Name": "进击的巨人",
+      "OriginalName": "進撃の巨人",
+      "Aliases": ["Attack on Titan", "進撃の巨人"],
+      "Tracks": [
+        { "Title": "紅蓮の弓矢", "Artist": "Linked Horizon", "Album": "自由への進撃", "Aliases": ["红莲之弓矢"] },
+        { "Title": "心臓を捧げよ!", "Artist": "Linked Horizon", "Album": "進撃の軌跡", "Aliases": ["献出心脏"] },
+        { "Title": "悪魔の子", "Artist": "ヒグチアイ", "Album": "悪魔の子", "Aliases": ["恶魔之子"] },
+        { "Title": "Call of Silence", "Artist": "澤野弘之", "Album": "進撃の巨人 Season 2 Original Soundtrack" },
+        { "Title": "Vogel im Käfig", "Artist": "澤野弘之", "Album": "進撃の巨人 Original Soundtrack" }
+      ]
+    },
+    {
+      "Name": "钢之炼金术师 FA",
+      "OriginalName": "鋼の錬金術師 FULLMETAL ALCHEMIST",
+      "Aliases": ["钢炼", "Fullmetal Alchemist", "鋼の錬金術師"],
+      "Tracks": [
+        { "Title": "again", "Artist": "YUI", "Album": "again" },
+        { "Title": "ホログラム", "Artist": "NICO Touches the Walls", "Album": "ホログラム" },
+        { "Title": "レイン", "Artist": "シド", "Album": "レイン", "Aliases": ["Rain"] },
+        { "Title": "嘘", "Artist": "シド", "Album": "嘘" }
+      ]
+    },
+    {
+      "Name": "火影忍者",
+      "OriginalName": "NARUTO -ナルト-",
+      "Aliases": ["Naruto", "火影", "NARUTO"],
+      "Tracks": [
+        { "Title": "ブルーバード", "Artist": "いきものがかり", "Album": "ブルーバード", "Aliases": ["青鸟", "Blue Bird"] },
+        { "Title": "シルエット", "Artist": "KANA-BOON", "Album": "シルエット", "Aliases": ["Silhouette"] },
+        { "Title": "Sign", "Artist": "FLOW", "Album": "Sign" },
+        { "Title": "GO!!!", "Artist": "FLOW", "Album": "GO!!!" },
+        { "Title": "悲しみをやさしさに", "Artist": "little by little", "Album": "悲しみをやさしさに" }
+      ]
+    },
+    {
+      "Name": "死神 BLEACH",
+      "OriginalName": "BLEACH",
+      "Aliases": ["BLEACH", "境·界", "死神"],
+      "Tracks": [
+        { "Title": "*~アスタリスク~", "Artist": "ORANGE RANGE", "Album": "*~アスタリスク~" },
+        { "Title": "Rolling star", "Artist": "YUI", "Album": "Rolling star" },
+        { "Title": "少女S", "Artist": "SCANDAL", "Album": "少女S" },
+        { "Title": "千の夜をこえて", "Artist": "Aqua Timez", "Album": "千の夜をこえて" }
+      ]
+    },
+    {
+      "Name": "银魂",
+      "OriginalName": "銀魂",
+      "Aliases": ["Gintama", "銀魂"],
+      "Tracks": [
+        { "Title": "曇天", "Artist": "DOES", "Album": "曇天", "Aliases": ["昙天"] },
+        { "Title": "サムライハート (Some Like It Hot!!)", "Artist": "SPYAIR", "Album": "サムライハート", "Aliases": ["武士之心"] },
+        { "Title": "桃源郷エイリアン", "Artist": "serial TV drama", "Album": "桃源郷エイリアン" },
+        { "Title": "修羅", "Artist": "DOES", "Album": "修羅" }
+      ]
+    },
+    {
+      "Name": "名侦探柯南",
+      "OriginalName": "名探偵コナン",
+      "Aliases": ["Detective Conan", "柯南", "名探偵コナン"],
+      "Tracks": [
+        { "Title": "謎", "Artist": "小松未歩", "Album": "謎", "Aliases": ["谜"] },
+        { "Title": "運命のルーレット廻して", "Artist": "ZARD", "Album": "運命のルーレット廻して", "Aliases": ["转动命运之轮"] },
+        { "Title": "Secret of my heart", "Artist": "倉木麻衣", "Album": "Secret of my heart" },
+        { "Title": "渡月橋 ~君 想ふ~", "Artist": "倉木麻衣", "Album": "渡月橋 ~君 想ふ~" }
+      ]
+    },
+    {
+      "Name": "数码宝贝",
+      "OriginalName": "デジモンアドベンチャー",
+      "Aliases": ["Digimon", "数码暴龙", "デジモン"],
+      "Tracks": [
+        { "Title": "Butter-Fly", "Artist": "和田光司", "Album": "Butter-Fly" },
+        { "Title": "brave heart", "Artist": "宮崎歩", "Album": "brave heart" },
+        { "Title": "I wish", "Artist": "前田愛", "Album": "I wish" }
+      ]
+    },
+    {
+      "Name": "犬夜叉",
+      "OriginalName": "犬夜叉",
+      "Aliases": ["Inuyasha"],
+      "Tracks": [
+        { "Title": "CHANGE THE WORLD", "Artist": "V6", "Album": "CHANGE THE WORLD" },
+        { "Title": "Dearest", "Artist": "浜崎あゆみ", "Album": "Dearest" },
+        { "Title": "Every Heart -ミンナノキモチ-", "Artist": "BoA", "Album": "Every Heart" },
+        { "Title": "深い森", "Artist": "Do As Infinity", "Album": "深い森", "Aliases": ["深邃森林"] }
+      ]
+    },
+    {
+      "Name": "你的名字。",
+      "OriginalName": "君の名は。",
+      "Aliases": ["你的名字", "Your Name.", "君の名は。"],
+      "Tracks": [
+        { "Title": "前前前世", "Artist": "RADWIMPS", "Album": "君の名は。" },
+        { "Title": "スパークル", "Artist": "RADWIMPS", "Album": "君の名は。", "Aliases": ["Sparkle", "火花"] },
+        { "Title": "なんでもないや", "Artist": "RADWIMPS", "Album": "君の名は。", "Aliases": ["没什么大不了"] },
+        { "Title": "夢灯籠", "Artist": "RADWIMPS", "Album": "君の名は。", "Aliases": ["梦灯笼"] },
+        { "Title": "かたわれ時", "Artist": "RADWIMPS", "Album": "君の名は。", "Aliases": ["黄昏之时"] }
+      ]
+    },
+    {
+      "Name": "天气之子",
+      "OriginalName": "天気の子",
+      "Aliases": ["Weathering with You", "天気の子"],
+      "Tracks": [
+        { "Title": "愛にできることはまだあるかい", "Artist": "RADWIMPS", "Album": "天気の子", "Aliases": ["爱能做到的还有什么"] },
+        { "Title": "グランドエスケープ", "Artist": "RADWIMPS", "Album": "天気の子", "Aliases": ["Grand Escape"] },
+        { "Title": "大丈夫", "Artist": "RADWIMPS", "Album": "天気の子" }
+      ]
+    },
+    {
+      "Name": "铃芽之旅",
+      "OriginalName": "すずめの戸締まり",
+      "Aliases": ["Suzume", "すずめの戸締まり"],
+      "Tracks": [
+        { "Title": "すずめ", "Artist": "RADWIMPS", "Album": "すずめの戸締まり", "Aliases": ["铃芽"] },
+        { "Title": "カナタハルカ", "Artist": "RADWIMPS", "Album": "すずめの戸締まり", "Aliases": ["遥远彼方"] }
+      ]
+    },
+    {
+      "Name": "葬送的芙莉莲",
+      "OriginalName": "葬送のフリーレン",
+      "Aliases": ["Frieren", "葬送のフリーレン"],
+      "Tracks": [
+        { "Title": "勇者", "Artist": "YOASOBI", "Album": "勇者" },
+        { "Title": "晴る", "Artist": "ヨルシカ", "Album": "晴る", "Aliases": ["放晴"] },
+        { "Title": "Anytime Anywhere", "Artist": "milet", "Album": "Anytime Anywhere" },
+        { "Title": "Zoltraak", "Artist": "Evan Call", "Album": "葬送のフリーレン Original Soundtrack" }
+      ]
+    },
+    {
+      "Name": "紫罗兰永恒花园",
+      "OriginalName": "ヴァイオレット・エヴァーガーデン",
+      "Aliases": ["Violet Evergarden", "ヴァイオレット・エヴァーガーデン"],
+      "Tracks": [
+        { "Title": "Sincerely", "Artist": "TRUE", "Album": "Sincerely" },
+        { "Title": "みちしるべ", "Artist": "茅原実里", "Album": "みちしるべ", "Aliases": ["路标"] },
+        { "Title": "Violet Snow", "Artist": "結城アイラ", "Album": "Automemories" },
+        { "Title": "Never Coming Back", "Artist": "Evan Call", "Album": "Automemories" }
+      ]
+    },
+    {
+      "Name": "四月是你的谎言",
+      "OriginalName": "四月は君の嘘",
+      "Aliases": ["Your Lie in April", "四月は君の嘘"],
+      "Tracks": [
+        { "Title": "光るなら", "Artist": "Goose house", "Album": "光るなら", "Aliases": ["若能绽放光芒"] },
+        { "Title": "オレンジ", "Artist": "7!!", "Album": "オレンジ", "Aliases": ["Orange"] },
+        { "Title": "キラメキ", "Artist": "wacci", "Album": "キラメキ" },
+        { "Title": "友人A君を私の伴奏者に任命します", "Artist": "横山克", "Album": "四月は君の嘘 Original Soundtrack" }
+      ]
+    },
+    {
+      "Name": "未闻花名",
+      "OriginalName": "あの日見た花の名前を僕達はまだ知らない。",
+      "Aliases": ["我们仍未知道那天所看见的花的名字", "Anohana", "あの花"],
+      "Tracks": [
+        { "Title": "secret base ~君がくれたもの~", "Artist": "茅野愛衣", "Album": "secret base ~君がくれたもの~", "Aliases": ["secret base"] },
+        { "Title": "青い栞", "Artist": "Galileo Galilei", "Album": "青い栞", "Aliases": ["蓝色书签"] }
+      ]
+    },
+    {
+      "Name": "Angel Beats!",
+      "OriginalName": "Angel Beats!",
+      "Aliases": ["天使的心跳", "AB!"],
+      "Tracks": [
+        { "Title": "My Soul, Your Beats!", "Artist": "Lia", "Album": "My Soul, Your Beats! / Brave Song" },
+        { "Title": "Brave Song", "Artist": "多田葵", "Album": "My Soul, Your Beats! / Brave Song" },
+        { "Title": "一番の宝物", "Artist": "LiSA", "Album": "Keep The Beats!", "Aliases": ["最珍贵的宝物"] },
+        { "Title": "Crow Song", "Artist": "Girls Dead Monster", "Album": "Crow Song" }
+      ]
+    },
+    {
+      "Name": "刀剑神域",
+      "OriginalName": "ソードアート・オンライン",
+      "Aliases": ["SAO", "Sword Art Online", "ソードアート・オンライン"],
+      "Tracks": [
+        { "Title": "crossing field", "Artist": "LiSA", "Album": "crossing field" },
+        { "Title": "IGNITE", "Artist": "藍井エイル", "Album": "IGNITE" },
+        { "Title": "ADAMAS", "Artist": "LiSA", "Album": "ADAMAS" },
+        { "Title": "Swordland", "Artist": "梶浦由記", "Album": "Sword Art Online Original Soundtrack" }
+      ]
+    },
+    {
+      "Name": "鬼灭之刃",
+      "OriginalName": "鬼滅の刃",
+      "Aliases": ["Demon Slayer", "鬼滅の刃"],
+      "Tracks": [
+        { "Title": "紅蓮華", "Artist": "LiSA", "Album": "紅蓮華", "Aliases": ["红莲华"] },
+        { "Title": "炎", "Artist": "LiSA", "Album": "炎" },
+        { "Title": "残響散歌", "Artist": "Aimer", "Album": "残響散歌", "Aliases": ["残响散歌"] },
+        { "Title": "竈門炭治郎のうた", "Artist": "椎名豪", "Album": "竈門炭治郎のうた", "Aliases": ["灶门炭治郎之歌"] }
+      ]
+    },
+    {
+      "Name": "咒术回战",
+      "OriginalName": "呪術廻戦",
+      "Aliases": ["Jujutsu Kaisen", "呪術廻戦"],
+      "Tracks": [
+        { "Title": "廻廻奇譚", "Artist": "Eve", "Album": "廻廻奇譚", "Aliases": ["回回奇谭"] },
+        { "Title": "青のすみか", "Artist": "キタニタツヤ", "Album": "青のすみか", "Aliases": ["青之居所"] },
+        { "Title": "SPECIALZ", "Artist": "King Gnu", "Album": "SPECIALZ" }
+      ]
+    },
+    {
+      "Name": "Re:从零开始的异世界生活",
+      "OriginalName": "Re:ゼロから始める異世界生活",
+      "Aliases": ["Re0", "Re:ZERO", "从零开始的异世界生活"],
+      "Tracks": [
+        { "Title": "Redo", "Artist": "鈴木このみ", "Album": "Redo" },
+        { "Title": "STYX HELIX", "Artist": "MYTH & ROID", "Album": "STYX HELIX" },
+        { "Title": "Paradisus-Paradoxum", "Artist": "MYTH & ROID", "Album": "Paradisus-Paradoxum" },
+        { "Title": "Stay Alive", "Artist": "高橋李依", "Album": "Stay Alive" }
+      ]
+    },
+    {
+      "Name": "某科学的超电磁炮",
+      "OriginalName": "とある科学の超電磁砲",
+      "Aliases": ["超电磁炮", "Toaru Kagaku no Railgun", "Railgun", "炮姐"],
+      "Tracks": [
+        { "Title": "only my railgun", "Artist": "fripSide", "Album": "only my railgun" },
+        { "Title": "LEVEL5-judgelight-", "Artist": "fripSide", "Album": "LEVEL5-judgelight-" },
+        { "Title": "sister's noise", "Artist": "fripSide", "Album": "sister's noise" },
+        { "Title": "final phase", "Artist": "fripSide", "Album": "final phase" }
+      ]
+    },
+    {
+      "Name": "约会大作战",
+      "OriginalName": "デート・ア・ライブ",
+      "Aliases": ["Date A Live", "デート・ア・ライブ"],
+      "Tracks": [
+        { "Title": "デート・ア・ライブ", "Artist": "sweet ARMS", "Album": "デート・ア・ライブ" },
+        { "Title": "Trust in you", "Artist": "sweet ARMS", "Album": "Trust in you" },
+        { "Title": "I swear", "Artist": "sweet ARMS", "Album": "I swear" }
+      ]
+    },
+    {
+      "Name": "中二病也要谈恋爱！",
+      "OriginalName": "中二病でも恋がしたい!",
+      "Aliases": ["中二病也要谈恋爱", "Chuunibyou", "中二病でも恋がしたい!"],
+      "Tracks": [
+        { "Title": "Sparkling Daydream", "Artist": "ZAQ", "Album": "Sparkling Daydream" },
+        { "Title": "INSIDE IDENTITY", "Artist": "Black Raison d'être", "Album": "INSIDE IDENTITY" },
+        { "Title": "VOICE", "Artist": "ZAQ", "Album": "VOICE" }
+      ]
+    },
+    {
+      "Name": "冰菓",
+      "OriginalName": "氷菓",
+      "Aliases": ["Hyouka", "氷菓"],
+      "Tracks": [
+        { "Title": "優しさの理由", "Artist": "ChouCho", "Album": "優しさの理由", "Aliases": ["温柔的理由"] },
+        { "Title": "未完成ストライド", "Artist": "こだまさおり", "Album": "未完成ストライド" },
+        { "Title": "まどろみの約束", "Artist": "佐藤聡美", "Album": "まどろみの約束" }
+      ]
+    },
+    {
+      "Name": "樱花庄的宠物女孩",
+      "OriginalName": "さくら荘のペットな彼女",
+      "Aliases": ["Sakurasou", "樱花庄"],
+      "Tracks": [
+        { "Title": "君が夢を連れてきた", "Artist": "ペットな彼女たち", "Album": "君が夢を連れてきた" },
+        { "Title": "DAYS of DASH", "Artist": "鈴木このみ", "Album": "DAYS of DASH" },
+        { "Title": "夢の続き", "Artist": "鈴木このみ", "Album": "夢の続き" }
+      ]
+    },
+    {
+      "Name": "龙与虎",
+      "OriginalName": "とらドラ!",
+      "Aliases": ["Toradora!", "とらドラ!"],
+      "Tracks": [
+        { "Title": "プレパレード", "Artist": "釘宮理恵", "Album": "プレパレード" },
+        { "Title": "silky heart", "Artist": "堀江由衣", "Album": "silky heart" },
+        { "Title": "バニラソルト", "Artist": "堀江由衣", "Album": "バニラソルト" },
+        { "Title": "オレンジ", "Artist": "釘宮理恵", "Album": "オレンジ" }
+      ]
+    },
+    {
+      "Name": "我的妹妹哪有这么可爱！",
+      "OriginalName": "俺の妹がこんなに可愛いわけがない",
+      "Aliases": ["俺妹", "Oreimo"],
+      "Tracks": [
+        { "Title": "irony", "Artist": "ClariS", "Album": "irony" },
+        { "Title": "reunion", "Artist": "ClariS", "Album": "reunion" }
+      ]
+    },
+    {
+      "Name": "埃罗芒阿老师",
+      "OriginalName": "エロマンガ先生",
+      "Aliases": ["Eromanga Sensei", "エロマンガ先生"],
+      "Tracks": [
+        { "Title": "ヒトリゴト", "Artist": "ClariS", "Album": "ヒトリゴト", "Aliases": ["自言自语"] },
+        { "Title": "adrenaline!!!", "Artist": "TrySail", "Album": "adrenaline!!!" }
+      ]
+    },
+    {
+      "Name": "游戏人生",
+      "OriginalName": "ノーゲーム・ノーライフ",
+      "Aliases": ["No Game No Life", "NGNL"],
+      "Tracks": [
+        { "Title": "This game", "Artist": "鈴木このみ", "Album": "This game" },
+        { "Title": "オラシオン", "Artist": "茅野愛衣", "Album": "オラシオン" }
+      ]
+    },
+    {
+      "Name": "OVERLORD",
+      "OriginalName": "オーバーロード",
+      "Aliases": ["不死者之王", "骨王", "オーバーロード"],
+      "Tracks": [
+        { "Title": "Clattanoia", "Artist": "OxT", "Album": "Clattanoia" },
+        { "Title": "VORACITY", "Artist": "MYTH & ROID", "Album": "VORACITY" },
+        { "Title": "L.L.L.", "Artist": "MYTH & ROID", "Album": "L.L.L." },
+        { "Title": "HOLLOW HUNGER", "Artist": "OxT", "Album": "HOLLOW HUNGER" }
+      ]
+    },
+    {
+      "Name": "辉夜大小姐想让我告白",
+      "OriginalName": "かぐや様は告らせたい",
+      "Aliases": ["Kaguya-sama", "辉夜大小姐"],
+      "Tracks": [
+        { "Title": "ラブ・ドラマティック", "Artist": "鈴木雅之", "Album": "ラブ・ドラマティック" },
+        { "Title": "DADDY! DADDY! DO!", "Artist": "鈴木雅之", "Album": "DADDY! DADDY! DO!" },
+        { "Title": "チカっとチカ千花っ♡", "Artist": "小原好美", "Album": "かぐや様は告らせたい", "Aliases": ["书记舞"] }
+      ]
+    },
+    {
+      "Name": "我推的孩子",
+      "OriginalName": "【推しの子】",
+      "Aliases": ["Oshi no Ko", "推しの子"],
+      "Tracks": [
+        { "Title": "アイドル", "Artist": "YOASOBI", "Album": "アイドル", "Aliases": ["Idol"] },
+        { "Title": "メフィスト", "Artist": "女王蜂", "Album": "メフィスト", "Aliases": ["Mephisto"] },
+        { "Title": "ファタール", "Artist": "GEMN", "Album": "ファタール", "Aliases": ["Fatal"] }
+      ]
+    },
+    {
+      "Name": "电锯人",
+      "OriginalName": "チェンソーマン",
+      "Aliases": ["Chainsaw Man", "链锯人", "チェンソーマン"],
+      "Tracks": [
+        { "Title": "KICK BACK", "Artist": "米津玄師", "Album": "KICK BACK" },
+        { "Title": "CHAINSAW BLOOD", "Artist": "Vaundy", "Album": "CHAINSAW BLOOD" },
+        { "Title": "錠剤", "Artist": "TOOBOE", "Album": "錠剤" }
+      ]
+    },
+    {
+      "Name": "赛博朋克：边缘行者",
+      "OriginalName": "Cyberpunk: Edgerunners",
+      "Aliases": ["Edgerunners", "边缘行者", "赛博朋克"],
+      "Tracks": [
+        { "Title": "I Really Want to Stay at Your House", "Artist": "Rosa Walton", "Album": "Cyberpunk 2077: Radio, Vol. 2" },
+        { "Title": "This Fffire", "Artist": "Franz Ferdinand", "Album": "Franz Ferdinand" }
+      ]
+    },
+    {
+      "Name": "莉可丽丝",
+      "OriginalName": "リコリス・リコイル",
+      "Aliases": ["Lycoris Recoil", "リコリス・リコイル"],
+      "Tracks": [
+        { "Title": "ALIVE", "Artist": "ClariS", "Album": "ALIVE" },
+        { "Title": "花の塔", "Artist": "さユり", "Album": "花の塔", "Aliases": ["花之塔"] }
+      ]
+    },
+    {
+      "Name": "机动战士高达系列",
+      "OriginalName": "機動戦士ガンダム",
+      "Aliases": ["高达", "Gundam", "高达SEED", "高达UC", "水星的魔女"],
+      "Tracks": [
+        { "Title": "INVOKE -インヴォーク-", "Artist": "T.M.Revolution", "Album": "INVOKE", "Aliases": ["INVOKE"] },
+        { "Title": "あんなに一緒だったのに", "Artist": "See-Saw", "Album": "あんなに一緒だったのに", "Aliases": ["明明曾经那么在一起"] },
+        { "Title": "暁の車", "Artist": "FictionJunction YUUKA", "Album": "暁の車", "Aliases": ["晓之车"] },
+        { "Title": "RE:I AM", "Artist": "Aimer", "Album": "RE:I AM" },
+        { "Title": "祝福", "Artist": "YOASOBI", "Album": "祝福" }
+      ]
+    },
+    {
+      "Name": "超时空要塞 Macross",
+      "OriginalName": "マクロスF / マクロスΔ",
+      "Aliases": ["Macross F", "Macross Delta", "超时空要塞F", "超时空要塞Δ", "ワルキューレ"],
+      "Tracks": [
+        { "Title": "ライオン", "Artist": "May'n", "Album": "ライオン", "Aliases": ["Lion"] },
+        { "Title": "星間飛行", "Artist": "中島愛", "Album": "星間飛行", "Aliases": ["星间飞行"] },
+        { "Title": "ダイアモンド クレバス", "Artist": "May'n", "Album": "ダイアモンド クレバス", "Aliases": ["钻石裂痕"] },
+        { "Title": "いけないボーダーライン", "Artist": "ワルキューレ", "Album": "Walküre Attack!", "Aliases": ["禁绝边境线"] },
+        { "Title": "一度だけの恋なら", "Artist": "ワルキューレ", "Album": "Walküre Attack!" }
+      ]
+    },
+    {
+      "Name": "间谍过家家",
+      "OriginalName": "SPY×FAMILY",
+      "Aliases": ["SPY×FAMILY", "スパイファミリー"],
+      "Tracks": [
+        { "Title": "ミックスナッツ", "Artist": "Official髭男dism", "Album": "ミックスナッツ", "Aliases": ["Mixed Nuts"] },
+        { "Title": "喜劇", "Artist": "星野源", "Album": "喜劇", "Aliases": ["喜剧"] },
+        { "Title": "SOUVENIR", "Artist": "BUMP OF CHICKEN", "Album": "SOUVENIR" }
+      ]
+    },
+    {
+      "Name": "尼尔：机械纪元",
+      "OriginalName": "NieR:Automata",
+      "Aliases": ["NieR:Automata", "尼尔机械纪元", "ニーア オートマタ"],
+      "Tracks": [
+        { "Title": "Weight of the World", "Artist": "J'Nique Nicole", "Album": "NieR:Automata Original Soundtrack" },
+        { "Title": "Weight of the World/壊レタ世界ノ歌", "Artist": "河野万里奈", "Album": "NieR:Automata Original Soundtrack" },
+        { "Title": "遺サレタ場所", "Artist": "岡部啓一", "Album": "NieR:Automata Original Soundtrack", "Aliases": ["City Ruins"] },
+        { "Title": "遊園施設", "Artist": "岡部啓一", "Album": "NieR:Automata Original Soundtrack", "Aliases": ["Amusement Park"] }
+      ]
+    },
+    {
+      "Name": "VOCALOID 殿堂经典",
+      "OriginalName": "VOCALOID",
+      "Aliases": ["初音未来", "Hatsune Miku", "术力口", "V家"],
+      "Tracks": [
+        { "Title": "千本桜", "Artist": "黒うさP", "Album": "千本桜", "Aliases": ["千本樱"] },
+        { "Title": "メルト", "Artist": "ryo (supercell)", "Album": "supercell", "Aliases": ["Melt"] },
+        { "Title": "ワールドイズマイン", "Artist": "ryo (supercell)", "Album": "supercell", "Aliases": ["世界第一公主殿下", "World is Mine"] },
+        { "Title": "恋愛裁判", "Artist": "40mP", "Album": "恋愛裁判", "Aliases": ["恋爱裁判"] },
+        { "Title": "シャルル", "Artist": "バルーン", "Album": "corridor", "Aliases": ["Charles"] },
+        { "Title": "アスノヨゾラ哨戒班", "Artist": "Orangestar", "Album": "未完成エイトビーツ", "Aliases": ["明日的夜空哨戒班"] }
+      ]
+    },
+    {
+      "Name": "东方 Project",
+      "OriginalName": "東方Project",
+      "Aliases": ["Touhou", "东方", "東方Project"],
+      "Tracks": [
+        { "Title": "Bad Apple!!", "Artist": "nomico", "Album": "Lovelight" },
+        { "Title": "U.N.オーエンは彼女なのか?", "Artist": "ZUN", "Album": "東方紅魔郷", "Aliases": ["U.N.Owen就是她吗"] },
+        { "Title": "ナイト・オブ・ナイツ", "Artist": "ビートまりお", "Album": "花詠束", "Aliases": ["Night of Nights"] },
+        { "Title": "チルノのパーフェクトさんすう教室", "Artist": "IOSYS", "Album": "東方氷雪歌集", "Aliases": ["琪露诺的完美算术教室"] }
+      ]
+    },
+    {
+      "Name": "蔚蓝档案",
+      "OriginalName": "ブルーアーカイブ -Blue Archive-",
+      "Aliases": ["Blue Archive", "BA", "碧蓝档案", "ブルーアーカイブ"],
+      "Tracks": [
+        { "Title": "Unwelcome School", "Artist": "Mitsukiyo", "Album": "Blue Archive Original Soundtrack" },
+        { "Title": "Constant Moderato", "Artist": "Mitsukiyo", "Album": "Blue Archive Original Soundtrack" },
+        { "Title": "RE Aoharu", "Artist": "Nor", "Album": "Blue Archive Original Soundtrack" },
+        { "Title": "Target for Love", "Artist": "Lee Jin Ah", "Album": "Blue Archive" }
+      ]
+    },
+    {
+      "Name": "崩坏：星穹铁道",
+      "OriginalName": "崩壊：スターレイル",
+      "Aliases": ["Honkai: Star Rail", "星穹铁道", "星铁"],
+      "Tracks": [
+        { "Title": "野火", "Artist": "HOYO-MiX", "Album": "崩坏：星穹铁道", "Aliases": ["Wildfire"] },
+        { "Title": "希望有羽毛和翅膀", "Artist": "知更鸟", "Album": "空气蛹 INSIDE", "Aliases": ["Hope Is the Thing With Feathers"] },
+        { "Title": "使一颗心免于哀伤", "Artist": "知更鸟", "Album": "空气蛹 INSIDE", "Aliases": ["If I Can Stop One Heart From Breaking"] },
+        { "Title": "水龙吟", "Artist": "HOYO-MiX", "Album": "崩坏：星穹铁道", "Aliases": ["Samudrartha"] }
+      ]
+    }
+  ]
+}

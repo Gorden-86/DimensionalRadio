@@ -1,0 +1,22 @@
+{
+  "id": "Light",
+  "label": "晨光",
+  "order": 4,
+  "colors": {
+    "BgBrush": "#F4F5F9",
+    "PanelBrush": "#FFFFFF",
+    "PanelAltBrush": "#E9EBF2",
+    "TextBrush": "#16181F",
+    "MutedBrush": "#6A7080",
+    "AccentBrush": "#4C5FD5",
+    "AccentSoftBrush": "#1F4C5FD5",
+    "BorderBrush": "#DCE0EA",
+    "DangerBrush": "#C63A3F",
+    "OkBrush": "#2E8B57",
+    "HoverBrush": "#0F000000",
+    "TrackBrush": "#14000000",
+    "ScrollThumbBrush": "#C3C7D2",
+    "ScrollThumbHoverBrush": "#A8ADBB",
+    "OnAccentBrush": "#FFFFFF"
+  }
+}
