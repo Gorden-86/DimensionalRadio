@@ -31,6 +31,9 @@ public partial class SettingsView : UserControl
             _boundVm.PropertyChanged += OnVmPropertyChanged;
         }
 
+        // 点开设置页自动静默检查更新，有新版本时点亮「关于」与版本号旁的小红点。
+        if (_boundVm is not null) _ = _boundVm.CheckUpdateSilentlyOnEnterAsync();
+
         // 从插件中心或正在播放页跳过来时，FocusPlugin 发生在视图加载之前，这里补上整页上浮与右侧滑入动画。
         if (_boundVm is { ShowPluginsTab: true })
         {

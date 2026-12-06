@@ -116,6 +116,7 @@ public partial class App : Application
             // 插件统一安装在用户数据目录（%LocalAppData%\DimensionalRadio\plugins），不随主程序打包内置。
             var pluginDirectory = AppPaths.PluginDirectory;
             ProcessPendingDeletes();
+            _ = Task.Run(CleanupUpdatePackages);
 
             var trusted = await ResolveTrustedPluginsAsync(settings);
             var loadResult = PluginLoader.LoadAll(pluginDirectory, trusted,
@@ -246,15 +247,32 @@ public partial class App : Application
                 result.ExpectedSha256,
                 result.ChecksumFileUrl);
 
-            if (task is not null) downloads?.Finish(task, "下载完成");
-            main?.ShowToast($"v{result.LatestVersion} 已下载完成，已打开所在目录");
-
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            if (savedPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             {
-                FileName = "explorer.exe",
-                Arguments = $"/select,\"{savedPath}\"",
-                UseShellExecute = true
-            });
+                if (task is not null) downloads?.Finish(task, "正在启动安装程序…");
+                main?.ShowToast($"v{result.LatestVersion} 校验通过，正在启动安装程序…");
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = savedPath,
+                    UseShellExecute = true
+                });
+
+                // 启动安装程序后自动退出当前主程序，避免覆盖安装时文件被占用；安装完成后由安装器自动重启新版。
+                Current?.Shutdown();
+            }
+            else
+            {
+                if (task is not null) downloads?.Finish(task, "下载完成");
+                main?.ShowToast($"v{result.LatestVersion} 已下载完成，已打开所在目录");
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"/select,\"{savedPath}\"",
+                    UseShellExecute = true
+                });
+            }
         }
         catch (InvalidDataException exception)
         {
@@ -352,6 +370,29 @@ public partial class App : Application
         {
             RadioLog.Warn($"样式包「{package.Name}」应用失败", exception);
         }
+    }
+
+    /// <summary>更新完成重启后，自动清理 updates 目录里残留的安装包与未完成临时文件。</summary>
+    private static void CleanupUpdatePackages()
+    {
+        var dir = Path.Combine(AppPaths.Root, "updates");
+        if (!Directory.Exists(dir)) return;
+
+        var removed = 0;
+        foreach (var file in Directory.EnumerateFiles(dir))
+        {
+            try
+            {
+                File.Delete(file);
+                removed++;
+            }
+            catch
+            {
+                // 若文件正被外部程序占用则先跳过，下次启动再清。
+            }
+        }
+
+        if (removed > 0) RadioLog.Info($"已清理 {removed} 个残留更新包文件");
     }
 
     /// <summary>上次卸载时删不掉的文件，趁现在插件还没加载，补删掉。</summary>

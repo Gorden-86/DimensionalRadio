@@ -240,6 +240,12 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
 
     [ObservableProperty] private bool _isCheckingUpdate;
 
+    [ObservableProperty] private bool _hasAvailableUpdate;
+
+    private AppUpdateResult? _availableUpdate;
+    private DateTime _lastSilentUpdateCheckUtc;
+    private bool _isSilentCheckingUpdate;
+
     public string CheckUpdateButtonText => IsCheckingUpdate ? "正在检查…" : "检查更新";
 
     partial void OnIsCheckingUpdateChanged(bool value) => OnPropertyChanged(nameof(CheckUpdateButtonText));
@@ -1353,6 +1359,53 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
         SearchResults = hits.Take(24).ToArray();
     }
 
+    /// <summary>进入设置页时静默检查一次新版本（5 分钟内不重复请求），发现未忽略的新版本时点亮关于页小红点。</summary>
+    public async Task CheckUpdateSilentlyOnEnterAsync()
+    {
+        if (_isSilentCheckingUpdate || IsCheckingUpdate) return;
+        if (DateTime.UtcNow - _lastSilentUpdateCheckUtc < TimeSpan.FromMinutes(5)) return;
+
+        _isSilentCheckingUpdate = true;
+        _lastSilentUpdateCheckUtc = DateTime.UtcNow;
+        try
+        {
+            var result = await AppUpdateChecker.CheckAsync(AppVersion, _runtime.Settings.PluginMirror);
+            if (result.Status == AppUpdateStatus.UpdateAvailable)
+            {
+                _availableUpdate = result;
+                var ignored = _runtime.Settings.IgnoredUpdateVersion;
+                HasAvailableUpdate = string.IsNullOrWhiteSpace(ignored)
+                    || !string.Equals(ignored, result.LatestVersion, StringComparison.OrdinalIgnoreCase);
+            }
+            else if (result.Status == AppUpdateStatus.UpToDate)
+            {
+                _availableUpdate = null;
+                HasAvailableUpdate = false;
+            }
+        }
+        catch
+        {
+            // 静默检查失败不打扰用户。
+        }
+        finally
+        {
+            _isSilentCheckingUpdate = false;
+        }
+    }
+
+    /// <summary>点击关于页版本号/小红点：已有新版本时直接弹出更新页，否则触发一次检查。</summary>
+    [RelayCommand]
+    private async Task OpenUpdatePageAsync()
+    {
+        if (_availableUpdate is { Status: AppUpdateStatus.UpdateAvailable } cached)
+        {
+            ShowUpdatePrompt(cached);
+            return;
+        }
+
+        await CheckForUpdateAsync();
+    }
+
     /// <summary>检查 GitHub Releases 最新版本（走「仓库线路」加速），已是最新或异常时弹出右下角气泡。</summary>
     [RelayCommand]
     private async Task CheckForUpdateAsync()
@@ -1363,25 +1416,19 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
         try
         {
             var result = await AppUpdateChecker.CheckAsync(AppVersion, _runtime.Settings.PluginMirror);
+            _lastSilentUpdateCheckUtc = DateTime.UtcNow;
+
             switch (result.Status)
             {
                 case AppUpdateStatus.UpdateAvailable:
-                    var markdown = $"# {result.Title}\n\n当前版本：`v{AppVersion}` → 最新版本：`v{result.LatestVersion}`\n\n---\n\n{result.ReleaseNotes}";
-                    var choice = TextContentWindow.ShowUpdatePrompt(Application.Current.MainWindow, $"发现新版本 v{result.LatestVersion}", markdown);
-                    if (choice == UpdatePromptChoice.Download)
-                    {
-                        _ = App.DownloadAppUpdateAsync(result, _runtime.Settings.PluginMirror);
-                    }
-                    else if (choice == UpdatePromptChoice.IgnoreVersion && !string.IsNullOrWhiteSpace(result.LatestVersion))
-                    {
-                        var updated = _runtime.Settings.Clone();
-                        updated.IgnoredUpdateVersion = result.LatestVersion;
-                        _runtime.UpdateSettings(updated);
-                        ShowCornerToast($"已忽略 v{result.LatestVersion} 更新提示");
-                    }
+                    _availableUpdate = result;
+                    HasAvailableUpdate = true;
+                    ShowUpdatePrompt(result);
                     break;
 
                 case AppUpdateStatus.UpToDate:
+                    _availableUpdate = null;
+                    HasAvailableUpdate = false;
                     ShowCornerToast($"当前已是最新版本 v{AppVersion}");
                     break;
 
@@ -1393,6 +1440,24 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
         finally
         {
             IsCheckingUpdate = false;
+        }
+    }
+
+    private void ShowUpdatePrompt(AppUpdateResult result)
+    {
+        var markdown = $"# {result.Title}\n\n当前版本：`v{AppVersion}` → 最新版本：`v{result.LatestVersion}`\n\n---\n\n{result.ReleaseNotes}";
+        var choice = TextContentWindow.ShowUpdatePrompt(Application.Current.MainWindow, $"发现新版本 v{result.LatestVersion}", markdown);
+        if (choice == UpdatePromptChoice.Download)
+        {
+            _ = App.DownloadAppUpdateAsync(result, _runtime.Settings.PluginMirror);
+        }
+        else if (choice == UpdatePromptChoice.IgnoreVersion && !string.IsNullOrWhiteSpace(result.LatestVersion))
+        {
+            var updated = _runtime.Settings.Clone();
+            updated.IgnoredUpdateVersion = result.LatestVersion;
+            _runtime.UpdateSettings(updated);
+            HasAvailableUpdate = false;
+            ShowCornerToast($"已忽略 v{result.LatestVersion} 更新提示");
         }
     }
 

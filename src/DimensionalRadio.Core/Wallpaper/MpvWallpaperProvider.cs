@@ -139,6 +139,7 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
         SetOption(mpv, "input-default-bindings", "no");
         SetOption(mpv, "terminal", "no");
         SetOption(mpv, "keep-open", "yes");
+        SetOption(mpv, "stop-screensaver", "no");
 
         // D3D11 渲染 + 直接硬解：保持 vo=gpu 避免 gpu-next 在 Win11 桌面层触发全屏隐藏任务栏。
         SetOption(mpv, "vo", "gpu");

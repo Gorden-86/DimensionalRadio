@@ -219,29 +219,17 @@ internal sealed class DesktopWallpaperWindow : IDisposable
             return false;
         }
 
-        var actualParent = TryAttach(_window, workerW);
-        var insertAfter = IntPtr.Zero;
-        var posFlags = SwpNoZorder | SwpNoActivate | SwpShowWindow;
+        var progman = FindWindow("Progman", null);
+        var defView = progman != IntPtr.Zero ? FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null) : IntPtr.Zero;
 
-        // Win11 24H2 Raised Desktop 下 Progman / 子 WorkerW 带 WS_EX_NOREDIRECTIONBITMAP，
-        // 子窗口需要补 WS_EX_LAYERED 才能通过 SetParent 并参与桌面层合成。
-        if (actualParent != workerW)
+        // 1. 优先用默认 PMv2 窗口尝试挂 WorkerW → 补 WS_EX_LAYERED → 回退 Progman（DefView 之后）。
+        var (actualParent, insertAfter, posFlags) = AttachToDesktop(_window, workerW, progman, defView);
+
+        // 2. 只有当默认 PMv2 窗口连 Progman 都挂不进去时，才说明桌面宿主非 PMv2：
+        //    临时切 DPI-Unaware 重建窗口再试一轮，绝不提前破坏正常的 PMv2 窗口。
+        if (!IsAttachedToDesktop(actualParent, workerW, progman))
         {
-            var workerEx = GetWindowLongPtr(workerW, GwlExStyle).ToInt64();
-            RadioLog.Warn($"首次 SetParent(WorkerW 0x{workerW.ToInt64():X}, ex=0x{workerEx:X}) 未生效，actual=0x{actualParent.ToInt64():X}，尝试补 WS_EX_LAYERED");
-
-            var ex = GetWindowLongPtr(_window, GwlExStyle).ToInt64();
-            SetWindowLongPtr(_window, GwlExStyle, (IntPtr)(ex | WS_EX_LAYERED));
-            SetLayeredWindowAttributes(_window, 0, 255, LWA_ALPHA);
-
-            actualParent = TryAttach(_window, workerW);
-        }
-
-        // 部分 Win11 24H2 机器的桌面宿主非 Per-Monitor V2，会直接拒绝 PMv2 子窗口挂载；
-        // 临时切线程为 DPI-Unaware 重建窗口再挂一次，挂完立刻恢复原线程 DPI 上下文。
-        if (actualParent != workerW)
-        {
-            RadioLog.Warn($"补 WS_EX_LAYERED 后 SetParent 仍未生效，尝试以 DPI-Unaware 重建窗口挂载 0x{workerW.ToInt64():X}");
+            RadioLog.Warn($"默认 PMv2 窗口挂载失败（actual=0x{actualParent.ToInt64():X}），尝试以 DPI-Unaware 重建窗口重试");
             var previousDpi = TrySetThreadDpiContext(DpiAwarenessContextUnaware);
             try
             {
@@ -249,14 +237,7 @@ internal sealed class DesktopWallpaperWindow : IDisposable
                 _window = CreateWallpaperHwnd(left, top, width, height);
                 if (_window != IntPtr.Zero)
                 {
-                    actualParent = TryAttach(_window, workerW);
-                    if (actualParent != workerW)
-                    {
-                        var ex = GetWindowLongPtr(_window, GwlExStyle).ToInt64();
-                        SetWindowLongPtr(_window, GwlExStyle, (IntPtr)(ex | WS_EX_LAYERED));
-                        SetLayeredWindowAttributes(_window, 0, 255, LWA_ALPHA);
-                        actualParent = TryAttach(_window, workerW);
-                    }
+                    (actualParent, insertAfter, posFlags) = AttachToDesktop(_window, workerW, progman, defView);
                 }
             }
             finally
@@ -271,20 +252,13 @@ internal sealed class DesktopWallpaperWindow : IDisposable
             }
         }
 
-        if (actualParent != workerW)
+        // 安全底线：若仍未挂进 WorkerW/Progman，绝不把顶层 2560x1440 窗口直接显示出来盖住桌面。
+        if (!IsAttachedToDesktop(actualParent, workerW, progman))
         {
-            var progman = FindWindow("Progman", null);
-            var defView = progman != IntPtr.Zero ? FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null) : IntPtr.Zero;
-            if (progman != IntPtr.Zero && progman != workerW)
-            {
-                actualParent = TryAttach(_window, progman);
-                RadioLog.Info($"回退 SetParent(Progman 0x{progman.ToInt64():X})：actual=0x{actualParent.ToInt64():X}, defView=0x{defView.ToInt64():X}");
-                if (actualParent == progman && defView != IntPtr.Zero)
-                {
-                    insertAfter = defView;
-                    posFlags = SwpNoActivate | SwpShowWindow;
-                }
-            }
+            RadioLog.Warn($"壁纸窗口未能挂载到桌面层（actual=0x{actualParent.ToInt64():X}），已销毁避免全屏遮挡");
+            DestroyWindow(_window);
+            _window = IntPtr.Zero;
+            return false;
         }
 
         // 子窗口坐标是相对于父窗口（WorkerW/Progman）左上角的：多屏下副屏在主屏左侧时父窗口坐标为负，需换算回相对坐标。
@@ -300,6 +274,44 @@ internal sealed class DesktopWallpaperWindow : IDisposable
 
         RadioLog.Info($"壁纸窗口已创建：显示器 {screenIndex}，{width}x{height} @ ({left},{top}) → 相对 ({relX},{relY})，目标父窗口 0x{workerW.ToInt64():X}，实际父窗口 0x{actualParent.ToInt64():X}");
         return true;
+    }
+
+    private static bool IsAttachedToDesktop(IntPtr actualParent, IntPtr workerW, IntPtr progman) =>
+        actualParent != IntPtr.Zero && (actualParent == workerW || actualParent == progman);
+
+    private static (IntPtr ActualParent, IntPtr InsertAfter, uint PosFlags) AttachToDesktop(
+        IntPtr window, IntPtr workerW, IntPtr progman, IntPtr defView)
+    {
+        var insertAfter = IntPtr.Zero;
+        var posFlags = SwpNoZorder | SwpNoActivate | SwpShowWindow;
+
+        var actualParent = TryAttach(window, workerW);
+        if (actualParent == workerW) return (actualParent, insertAfter, posFlags);
+
+        // Win11 24H2 Raised Desktop 下 Progman / 子 WorkerW 带 WS_EX_NOREDIRECTIONBITMAP，
+        // 子窗口需要补 WS_EX_LAYERED 才能通过 SetParent 并参与桌面层合成。
+        var workerEx = GetWindowLongPtr(workerW, GwlExStyle).ToInt64();
+        RadioLog.Warn($"首次 SetParent(WorkerW 0x{workerW.ToInt64():X}, ex=0x{workerEx:X}) 未生效，actual=0x{actualParent.ToInt64():X}，尝试补 WS_EX_LAYERED");
+
+        var ex = GetWindowLongPtr(window, GwlExStyle).ToInt64();
+        SetWindowLongPtr(window, GwlExStyle, (IntPtr)(ex | WS_EX_LAYERED));
+        SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
+
+        actualParent = TryAttach(window, workerW);
+        if (actualParent == workerW) return (actualParent, insertAfter, posFlags);
+
+        if (progman != IntPtr.Zero && progman != workerW)
+        {
+            actualParent = TryAttach(window, progman);
+            RadioLog.Info($"回退 SetParent(Progman 0x{progman.ToInt64():X})：actual=0x{actualParent.ToInt64():X}, defView=0x{defView.ToInt64():X}");
+            if (actualParent == progman && defView != IntPtr.Zero)
+            {
+                insertAfter = defView;
+                posFlags = SwpNoActivate | SwpShowWindow;
+            }
+        }
+
+        return (actualParent, insertAfter, posFlags);
     }
 
     private static IntPtr CreateWallpaperHwnd(int left, int top, int width, int height)

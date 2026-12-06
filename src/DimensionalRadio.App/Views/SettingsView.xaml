@@ -93,7 +93,7 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button Content="关于" Command="{Binding SelectAboutCommand}" Padding="16,6" FontSize="13" Margin="4,0,0,0">
+                    <Button Command="{Binding SelectAboutCommand}" Padding="16,6" FontSize="13" Margin="4,0,0,0">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
                                 <Setter Property="BorderThickness" Value="0" />
@@ -106,6 +106,11 @@
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="关于" VerticalAlignment="Center" />
+                            <Ellipse Width="6" Height="6" Fill="#FF4D4F" Margin="5,0,0,7" VerticalAlignment="Top"
+                                     Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
                     </Button>
                 </StackPanel>
             </Border>
@@ -1672,10 +1677,29 @@
 
                         <!-- 极简元数据条 -->
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
-                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="11" Padding="11,4">
-                                <TextBlock Text="{Binding AppVersionText}" FontSize="12" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource AccentBrush}" />
-                            </Border>
+                            <Button Command="{Binding OpenUpdatePageCommand}" Cursor="Hand"
+                                    ToolTip="查看版本更新">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Grid>
+                                            <Border x:Name="VersionPill" Background="{DynamicResource AccentSoftBrush}"
+                                                    CornerRadius="11" Padding="11,4">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding AppVersionText}" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                                                    <Ellipse Width="7" Height="7" Fill="#FF4D4F" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                             Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVisibility}}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="VersionPill" Property="Opacity" Value="0.85" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
                             <TextBlock Text="·" Margin="12,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MutedBrush}" />
                             <TextBlock Text=".NET 10" FontSize="12" VerticalAlignment="Center"
