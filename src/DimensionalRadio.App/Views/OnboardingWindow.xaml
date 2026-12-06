@@ -241,121 +241,112 @@
                 <Border Grid.Row="1" Style="{StaticResource Card}" Padding="22,10">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel VerticalAlignment="Center">
-                        <!-- 外观配色（实时预览） -->
-                        <Grid Margin="0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="外观配色" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="切换深色或浅色主题，立即生效" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <RadioButton x:Name="DarkSchemeRadio" Content="深色" GroupName="OnboardingScheme"
-                                             Margin="0,0,14,0" Foreground="{DynamicResource TextBrush}"
-                                             Checked="SchemeChanged" />
-                                <RadioButton x:Name="LightSchemeRadio" Content="浅色" GroupName="OnboardingScheme"
-                                             Foreground="{DynamicResource TextBrush}"
-                                             Checked="SchemeChanged" />
-                            </StackPanel>
-                        </Grid>
+                            <!-- 1. 仓库线路 -->
+                            <Grid Margin="0,9">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="仓库线路" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock Text="插件下载与检查更新线路" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <ComboBox x:Name="MirrorCombo" Grid.Column="1" Style="{StaticResource Dropdown}"
+                                          MinWidth="180" VerticalAlignment="Center" />
+                            </Grid>
 
-                        <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,4" />
+                            <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,3" />
 
-                        <!-- 仓库线路 -->
-                        <Grid Margin="0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="仓库线路" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="用于插件下载与版本检查更新，连不上 GitHub 时可选镜像" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                            </StackPanel>
-                            <ComboBox x:Name="MirrorCombo" Grid.Column="1" Style="{StaticResource Dropdown}"
-                                      MinWidth="180" VerticalAlignment="Center" />
-                        </Grid>
+                            <!-- 2. 视频壁纸下载路径 -->
+                            <Grid Margin="0,9">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="视频壁纸下载路径" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock Text="留空默认数据目录" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <TextBox x:Name="DownloadDirectoryBox" Grid.Column="1" Style="{StaticResource InputBox}"
+                                         Margin="14,0,0,0" VerticalAlignment="Center" />
+                                <Button Grid.Column="2" Content="选择" Style="{StaticResource GhostButton}"
+                                        Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Click="BrowseDownloadDirectoryClicked" />
+                            </Grid>
 
-                        <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,4" />
+                            <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,3" />
 
-                        <!-- 忽略浏览器 SMTC -->
-                        <Grid Margin="0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="不接受浏览器的媒体信息" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="忽略 Chrome、Edge 等浏览器网页音频，避免抢占正在播放的音乐" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                            </StackPanel>
-                            <CheckBox x:Name="IgnoreBrowserCheck" Grid.Column="1" Style="{StaticResource Check}" VerticalAlignment="Center" />
-                        </Grid>
+                            <!-- 3. 外观配色 -->
+                            <Grid Margin="0,9">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="外观配色" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <RadioButton x:Name="DarkSchemeRadio" Content="深色" GroupName="OnboardingScheme"
+                                                 Margin="0,0,14,0" Foreground="{DynamicResource TextBrush}"
+                                                 Checked="SchemeChanged" />
+                                    <RadioButton x:Name="LightSchemeRadio" Content="浅色" GroupName="OnboardingScheme"
+                                                 Foreground="{DynamicResource TextBrush}"
+                                                 Checked="SchemeChanged" />
+                                </StackPanel>
+                            </Grid>
 
-                        <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,4" />
+                            <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,3" />
 
-                        <!-- 切歌通知 -->
-                        <Grid Margin="0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="切歌通知" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="切换曲目时在屏幕顶部弹出灵动岛气泡通知" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                            </StackPanel>
-                            <CheckBox x:Name="TrackToastCheck" Grid.Column="1" Style="{StaticResource Check}" VerticalAlignment="Center" />
-                        </Grid>
+                            <!-- 4. 忽略浏览器媒体 -->
+                            <Grid Margin="0,9">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="忽略浏览器媒体" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <CheckBox x:Name="IgnoreBrowserCheck" Grid.Column="1" Style="{StaticResource Check}" VerticalAlignment="Center" />
+                            </Grid>
 
-                        <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,3" />
+                            <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,3" />
 
-                        <!-- 匿名使用统计 -->
-                        <Grid Margin="0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="发送匿名使用统计" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="启动时仅上报软件版本号与系统语言，不含曲目或个人身份信息" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                            </StackPanel>
-                            <CheckBox x:Name="TelemetryCheck" Grid.Column="1" Style="{StaticResource Check}" VerticalAlignment="Center" />
-                        </Grid>
+                            <!-- 5. 切歌通知 -->
+                            <Grid Margin="0,9">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="切歌通知" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <CheckBox x:Name="TrackToastCheck" Grid.Column="1" Style="{StaticResource Check}" VerticalAlignment="Center" />
+                            </Grid>
 
-                        <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,3" />
+                            <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,3" />
 
-                        <!-- RTX 视频超分 -->
-                        <Grid Margin="0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="RTX 视频超分（VSR）" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="依赖 RTX 显卡与驱动 VSR（适用于低于 1080P 的视频壁纸）" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                            </StackPanel>
-                            <CheckBox x:Name="VsrCheck" Grid.Column="1" Style="{StaticResource Check}" VerticalAlignment="Center" />
-                        </Grid>
+                            <!-- 6. RTX 视频超分 -->
+                            <Grid Margin="0,9">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="RTX 视频超分（VSR）" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock Text="需 RTX 显卡与驱动 VSR" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <CheckBox x:Name="VsrCheck" Grid.Column="1" Style="{StaticResource Check}" VerticalAlignment="Center" />
+                            </Grid>
 
-                        <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,3" />
+                            <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,3" />
 
-                        <!-- 视频壁纸下载路径 -->
-                        <Grid Margin="0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="视频壁纸下载路径" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="留空则保存到默认数据目录" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                            </StackPanel>
-                            <TextBox x:Name="DownloadDirectoryBox" Grid.Column="1" Style="{StaticResource InputBox}"
-                                     Margin="14,0,0,0" VerticalAlignment="Center" />
-                            <Button Grid.Column="2" Content="选择" Style="{StaticResource GhostButton}"
-                                    Margin="8,0,0,0" VerticalAlignment="Center"
-                                    Click="BrowseDownloadDirectoryClicked" />
-                        </Grid>
+                            <!-- 7. 发送匿名使用统计 -->
+                            <Grid Margin="0,9">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="发送匿名使用统计" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock Text="仅上报软件版本与系统语言" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <CheckBox x:Name="TelemetryCheck" Grid.Column="1" Style="{StaticResource Check}" VerticalAlignment="Center" />
+                            </Grid>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>

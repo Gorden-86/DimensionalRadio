@@ -210,10 +210,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="切歌通知" FontSize="13" />
-                                        <TextBlock Text="检测到任意播放器切歌时在屏幕顶部弹出灵动岛气泡" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                                    </StackPanel>
+                                    <TextBlock Text="切歌通知" FontSize="13" VerticalAlignment="Center" />
                                     <CheckBox Grid.Column="1" Style="{StaticResource Check}" IsChecked="{Binding TrackToastEnabled}" />
                                 </Grid>
 
@@ -280,10 +277,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="忽略浏览器媒体" FontSize="13" />
-                                        <TextBlock Text="不接收 Chrome、Edge、Firefox 等浏览器的 SMTC 信息" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                                    </StackPanel>
+                                    <TextBlock Text="忽略浏览器媒体" FontSize="13" VerticalAlignment="Center" />
                                     <CheckBox Grid.Column="1" Style="{StaticResource Check}" IsChecked="{Binding IgnoreBrowserSmtc}" />
                                 </Grid>
 
@@ -403,10 +397,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="NIS 锐化" FontSize="13" />
-                                        <TextBlock Text="需存在 NVScaler.glsl" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                                    </StackPanel>
+                                    <TextBlock Text="NIS 锐化" FontSize="13" VerticalAlignment="Center" />
                                     <CheckBox Grid.Column="1" Style="{StaticResource Check}" IsChecked="{Binding EnableNis}" />
                                 </Grid>
 
@@ -480,7 +471,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                         <TextBlock Text="发送匿名使用统计" FontSize="13" />
-                                        <TextBlock Text="启动时仅上报软件版本号与系统语言，不含曲目或个人身份信息" Style="{StaticResource Caption}"
+                                        <TextBlock Text="仅上报软件版本与系统语言" Style="{StaticResource Caption}"
                                                    Margin="0,2,0,0" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" Style="{StaticResource Check}" IsChecked="{Binding TelemetryEnabled}" />
