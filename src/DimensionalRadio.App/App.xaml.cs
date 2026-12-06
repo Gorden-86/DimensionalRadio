@@ -113,11 +113,9 @@ public partial class App : Application
                     TimeSpan.FromDays(3)));
             }
 
-            // 内置插件源在程序目录（随发布），用户安装的插件在 %LocalAppData% —— Program Files 只读，不能往里装。
-            var builtinDirectory = Path.Combine(AppContext.BaseDirectory, "plugins");
+            // 插件统一安装在用户数据目录（%LocalAppData%\DimensionalRadio\plugins），不随主程序打包内置。
             var pluginDirectory = AppPaths.PluginDirectory;
             ProcessPendingDeletes();
-            SeedBuiltinPlugins(builtinDirectory, pluginDirectory);
 
             var trusted = await ResolveTrustedPluginsAsync(settings);
             var loadResult = PluginLoader.LoadAll(pluginDirectory, trusted,
@@ -381,25 +379,6 @@ public partial class App : Application
 
         if (remaining.Count > 0) File.WriteAllLines(path, remaining);
         else File.Delete(path);
-    }
-
-    /// <summary>
-    /// 第一次运行把内置插件复制进用户目录，之后装删都只动用户目录。
-    /// 只认「目录还不存在」这一种情况，卸载光之后不会再自己长回来。
-    /// </summary>
-    private static void SeedBuiltinPlugins(string builtinDirectory, string pluginDirectory)
-    {
-        if (Directory.Exists(pluginDirectory)) return;
-        if (!Directory.Exists(builtinDirectory)) return;
-
-        Directory.CreateDirectory(pluginDirectory);
-
-        foreach (var file in Directory.EnumerateFiles(builtinDirectory))
-        {
-            File.Copy(file, Path.Combine(pluginDirectory, Path.GetFileName(file)), overwrite: true);
-        }
-
-        RadioLog.Info("首次运行：内置插件已复制到用户目录");
     }
 
     /// <summary>

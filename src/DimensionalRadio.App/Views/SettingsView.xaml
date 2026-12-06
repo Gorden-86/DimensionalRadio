@@ -307,7 +307,8 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="切换冷却" FontSize="13" VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                        <TextBox Width="60" Style="{StaticResource InputBox}"
+                                        <TextBox Width="80" Padding="8,6" HorizontalContentAlignment="Center"
+                                                 Style="{StaticResource InputBox}"
                                                  Text="{Binding Cooldown, UpdateSourceTrigger=PropertyChanged}" />
                                         <TextBlock Text="秒" VerticalAlignment="Center" Margin="8,0,0,0"
                                                    Foreground="{DynamicResource MutedBrush}" />

@@ -168,7 +168,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
 
     [ObservableProperty] private bool _enableVsr;
     [ObservableProperty] private bool _enableRtxHdr;
-    [ObservableProperty] private bool _enableNis = true;
+    [ObservableProperty] private bool _enableNis;
     [ObservableProperty] private int _wallpaperMonitor;
     [ObservableProperty] private bool _autoSwitch = true;
     [ObservableProperty] private double _threshold = 0.7;

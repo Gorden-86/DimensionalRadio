@@ -39,24 +39,11 @@
     <None Include="Assets\palettes\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- 内置经典 ACGN 曲目识别包 -->
     <None Include="Assets\packs\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- NIS 锐化着色器（MIT，按需在设置中开启） -->
+    <None Include="Assets\shaders\NVScaler.glsl" CopyToOutputDirectory="PreserveNewest" />
     <!-- 赞助赞赏码内置为 WPF 资源 -->
     <Resource Include="Assets\sponsor-qr.png" />
   </ItemGroup>
 
-
-  <ItemGroup>
-    <!-- 只保证构建顺序，不在编译期引用插件类型 -->
-    <ProjectReference Include="..\DimensionalRadio.Plugins.Bilibili\DimensionalRadio.Plugins.Bilibili.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\DimensionalRadio.Plugins.Lyrics\DimensionalRadio.Plugins.Lyrics.csproj" ReferenceOutputAssembly="false" />
-  </ItemGroup>
-
-  <Target Name="CopyPluginAssemblies" AfterTargets="Build;Publish">
-    <ItemGroup>
-      <!-- 插件本体、它的依赖，以及声明依赖的 deps.json（加载器靠它区分依赖和可疑文件） -->
-      <PluginAssemblies Include="$(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Bilibili\bin\$(Configuration)\$(TargetFramework)\*.dll;&#xD;&#xA;                                $(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Lyrics\bin\$(Configuration)\$(TargetFramework)\*.dll;&#xD;&#xA;                                $(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Bilibili\bin\$(Configuration)\$(TargetFramework)\*.deps.json;&#xD;&#xA;                                $(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Lyrics\bin\$(Configuration)\$(TargetFramework)\*.deps.json" Exclude="$(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Bilibili\bin\$(Configuration)\$(TargetFramework)\DimensionalRadio.Plugin.Abstractions.dll;&#xD;&#xA;                                 $(MSBuildThisFileDirectory)..\DimensionalRadio.Plugins.Lyrics\bin\$(Configuration)\$(TargetFramework)\DimensionalRadio.Plugin.Abstractions.dll" />
-    </ItemGroup>
-    <Copy SourceFiles="@(PluginAssemblies)" DestinationFolder="$(OutDir)plugins" SkipUnchangedFiles="true" />
-    <Copy Condition="'$(PublishDir)' != ''" SourceFiles="@(PluginAssemblies)" DestinationFolder="$(PublishDir)plugins" SkipUnchangedFiles="true" />
-  </Target>
 
 </Project>

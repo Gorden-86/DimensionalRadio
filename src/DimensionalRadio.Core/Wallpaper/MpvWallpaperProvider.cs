@@ -171,12 +171,19 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
         }
         else if (_quality.EnableNis)
         {
-            // NIS 是 MIT shader，非 RTX 卡也能用；路径由用户放置。
-            var shader = Path.Combine(AppPaths.Root, "shaders", "NVScaler.glsl");
+            // NIS 是 MIT shader，非 RTX 卡也能用；优先读用户目录自定义文件，否则用主程序自带。
+            var userShader = Path.Combine(AppPaths.Root, "shaders", "NVScaler.glsl");
+            var builtinShader = Path.Combine(AppContext.BaseDirectory, "Assets", "shaders", "NVScaler.glsl");
+            var shader = File.Exists(userShader) ? userShader : builtinShader;
             if (File.Exists(shader))
+            {
                 SetOption(mpv, "glsl-shader", shader);
+                RadioLog.Info($"libmpv：已启用 NIS 锐化（{shader}）");
+            }
             else
+            {
                 RadioLog.Warn("没有找到 NVScaler.glsl，跳过 NIS 锐化");
+            }
         }
 
         if (!mpv.Initialize()) return false;
