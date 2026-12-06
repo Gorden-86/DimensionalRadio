@@ -1709,7 +1709,7 @@
                             </Rectangle.Fill>
                         </Rectangle>
 
-                        <!-- 主操作区（预留后续「检查更新」并排） -->
+                        <!-- 主操作区：赞助我们 / 检查更新 / 欢迎引导 -->
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                             <Button Style="{StaticResource PrimaryButton}" Padding="18,9"
                                     Command="{Binding OpenSponsorCommand}">
@@ -1717,6 +1717,15 @@
                                     <TextBlock Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="13"
                                                VerticalAlignment="Center" Margin="0,1,7,0" />
                                     <TextBlock Text="赞助我们" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource GhostButton}" Padding="18,9" Margin="12,0,0,0"
+                                    Command="{Binding CheckForUpdateCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                               VerticalAlignment="Center" Margin="0,0,7,0"
+                                               Foreground="{DynamicResource AccentBrush}" />
+                                    <TextBlock Text="{Binding CheckUpdateButtonText}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource GhostButton}" Padding="18,9" Margin="12,0,0,0"
@@ -1730,8 +1739,14 @@
                             </Button>
                         </StackPanel>
 
-                        <!-- 底部轻量文字链接行（预留后续「更新日志」并入） -->
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+                        <!-- 检查更新状态轻量提示 -->
+                        <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource Caption}"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   HorizontalAlignment="Center" Margin="0,12,0,0"
+                                   Visibility="{Binding HasUpdateStatus, Converter={StaticResource BoolToVisibility}}" />
+
+                        <!-- 底部轻量文字链接行 -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
                             <StackPanel.Resources>
                                 <Style x:Key="AboutTextLink" TargetType="Button">
                                     <Setter Property="Background" Value="Transparent" />
@@ -1758,6 +1773,8 @@
                                     </Setter>
                                 </Style>
                             </StackPanel.Resources>
+                            <Button Content="更新日志" Style="{StaticResource AboutTextLink}" Command="{Binding OpenChangelogCommand}" />
+                            <TextBlock Text="·" Margin="10,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Opacity="0.55" />
                             <Button Content="致谢与版权" Style="{StaticResource AboutTextLink}" Command="{Binding OpenCreditsCommand}" />
                             <TextBlock Text="·" Margin="10,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Opacity="0.55" />
                             <Button Content="开源许可" Style="{StaticResource AboutTextLink}" Command="{Binding OpenNoticesCommand}" />

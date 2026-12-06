@@ -1,116 +1,78 @@
-# 次元电台 Dimensional Radio
+<div align="center">
 
-一个 Windows 桌面音乐电台：听着歌，桌面跟着换场景，歌词和桌面挂件跟着一起动。
+<img src="src/DimensionalRadio.App/Assets/app-logo.png" width="108" height="108" alt="次元电台 Logo" />
 
-它不播放音乐。歌来自你已经在用的播放器（QQ 音乐、网易云、Spotify、本地播放器……），
-次元电台通过系统媒体接口（SMTC）知道你在听什么，从本地曲库里认出这首歌属于哪部作品，
-再把桌面切到那个作品对应的场景。场景由进程内的 libmpv 渲染.
+# 次元电台 · Dimensional Radio
 
-> 音乐不只是被播放，它也可以是一个空间。
+**音乐不只是被播放，它也可以是一个空间。**
 
-## 现在能做什么
+一款面向 Windows 10 / 11 的桌面音乐联动工具——当你用喜爱的播放器听歌时，桌面壁纸自动切换至对应作品场景，桌面歌词、音频频谱与多款挂件随之同步律动。
 
-- 监听系统媒体会话，拿到歌名、歌手、专辑、封面、播放状态、来源播放器和时间轴。
-- 洗数据：去译名后缀、去 feat.、繁简归一、拆多歌手，把各家播放器的怪写法收敛成匹配键。
-- 从本地 SQLite 曲库认歌：手动关联 → 曲库命中 → 别名命中 → 同名不同歌手（算疑似，默认不采信）。
-- 按歌挑场景：歌曲专属场景优先，其次作品默认场景；带冷却、去重、暂停不动、识别失败不动。
-- 用进程内的 libmpv 渲染视频/图片场景，支持多显示器、场景切换超时和播放进度同步。
-- 六个页面：首页 / 正在播放 / 作品库 / 场景管理 / 插件中心 / 设置。
-- 插件中心：读取插件仓库清单，下载、校验 MD5、安装并加载 DLL；支持本地插件和开发者模式。
-- 官方插件：哔哩哔哩视频源、在线歌词、歌词偏移、歌词面板、桌面频谱、辉光管时钟。
-- 歌词：多个在线源和本地导入，按逐字/逐行时间轴推进；支持翻译、罗马音和歌词偏移。
-- 桌面歌词条：悬停展开/收起，按屏幕取色自动反色；歌词面板支持逐字弹簧、和声行和间奏呼吸。
-- 托盘图标、开机启动、退出确认；关闭主窗口不结束播放监听。
-- 四套内置配色，另可安装样式包（配色 + 窗口背景图），保存后立即生效。
-- 运行日志、开发者诊断窗口、开源组件与许可证列表。
+[![Release](https://img.shields.io/badge/version-v1.0.0-6E78FF?style=flat-square)](https://github.com/Gorden-86/DimensionalRadio/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-5AB8FF?style=flat-square)](https://github.com/Gorden-86/DimensionalRadio)
+[![.NET](https://img.shields.io/badge/.NET-10-8B5CF6?style=flat-square)](https://dotnet.microsoft.com/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-34D399?style=flat-square)](LICENSE)
 
-## 现在还不能做什么
+[更新日志](CHANGELOG.md) · [插件仓库与制作指南](https://github.com/Gorden-86/DimensionalRadio-Plugins) · [隐私政策](PRIVACY.md) · [开源许可](THIRD-PARTY-NOTICES.md)
 
-这些不是“坏了”，是当前明确没做的范围：
+</div>
 
-- 不做播放控制，不内置播放器。
-- 本地网页场景只有类型入口，没有网页渲染；当前场景以 mpv 能读的视频和图片为主。
-- 插件清单里的“作品源”目前只有分类标签，还没有对应的能力接口。
-- libmpv 的 DLL 不随安装包分发，需要从插件中心安装运行时，或手动放到数据目录的 `mpv` 文件夹。
-- VSR / RTX HDR / NIS 的画质开关已经接到 mpv，但没有在对应显卡上逐项验证。
-- 网易云 / 酷狗的内存读取没有在真实客户端上验证过，读不到会自动退回 SMTC。
-- 样式包的图标替换还没做：导航仍用字体图标，`icons` 字段先保留。
-- 只支持 Windows；没有 Wallpaper Engine 后端，也没有“恢复切之前那张壁纸”的接口。
+---
 
-## 环境要求
+## ✨ 核心特性
 
-- Windows 10 2004（19041）及以上（SMTC 和当前目标框架需要）
-- .NET 10 SDK（构建用）；运行 Debug 版需要 .NET 10 桌面运行时
-- libmpv 运行时（插件中心 → 扩展功能里安装，或手动放到 `%LocalAppData%\DimensionalRadio\mpv\libmpv-2.dll`）
+- **听歌自动换桌面场景**
+  自动监听 QQ 音乐、网易云音乐、Apple Music、Spotify、酷狗等主流播放器（基于 Windows SMTC），识别正在播放的曲目所属作品，由内置 **libmpv** 流畅渲染视频 / 图片动态壁纸，支持多显示器、全屏游戏自动暂停、画质增强与进度同步。
+- **沉浸式「正在播放」与切歌灵动岛**
+  整窗封面高斯模糊氛围底、底部实时音频频谱、逐字/逐行歌词与手动关联作品/场景；切歌时屏幕顶部弹出灵动岛气泡，鼠标悬停即可丝滑切换上一首 / 播放暂停 / 下一首。
+- **丰富的桌面挂件与插件生态**
+  内置「插件中心」一键发现、安装与更新扩展，所有插件均经过 MD5 与契约校验。官方现已提供：
+  - **歌词生态**：在线歌词（Apple 逐字 / 网易云 / QQ 音乐 / 酷狗 / LRCLIB）、本地歌词（LRC / ASS / SRT）、多行歌词面板、歌词时间轴偏移
+  - **桌面美学**：桌面音频频谱（6 种样式）、媒体卡片、动态天气（实时天气粒子 + 音乐节拍联动）、性能监视器、辉光管时钟
+  - **视频壁纸源**：哔哩哔哩视频搜索、分 P 预览下载与清晰度重下
+- **统一外观与封面动态配色**
+  支持内置配色方案、可导入 `.zip` 样式包（含自定义配色、窗口背景图与左侧导航图标），以及**强调色跟随当前歌曲封面主色**——主程序与开启「跟随程序主题」的桌面挂件实时同步换装。
+- **作品库与分享口令**
+  内置经典 ACGN 曲目识别包，支持作品/歌曲/场景本地管理、拖放本地视频一键配壁纸，以及通过短口令或 `.drpack` 分享包与同好互换作品配置。
 
-## 构建与运行
+---
+
+## 🚀 快速上手
+
+1. 前往 [Releases](https://github.com/Gorden-86/DimensionalRadio/releases) 下载最新安装包并运行（需 Windows 10 2004 及以上）。
+2. 首次启动会经过 4 步欢迎引导，可即时预览深浅配色、选择插件仓库镜像并了解各页面入口。
+3. 打开 **「插件中心」**，安装 **libmpv 运行时**（用于视频动态壁纸）以及你喜欢的歌词、频谱或桌面挂件插件。
+4. 打开你平时用的音乐播放器放一首歌——次元电台会自动识别曲目并切换桌面场景，也可以把任意本地视频/图片直接拖进主窗口，立即设为当前作品壁纸。
+
+---
+
+## 🎨 插件与样式包生态
+
+次元电台的插件仓库独立维护在 **[DimensionalRadio-Plugins](https://github.com/Gorden-86/DimensionalRadio-Plugins)**：
+
+- **开发自己的插件**：查看 [插件开发 SDK 指南](https://github.com/Gorden-86/DimensionalRadio-Plugins/blob/main/sdk/README.md) 与 [API 接口参考](https://github.com/Gorden-86/DimensionalRadio-Plugins/blob/main/sdk/API.md)
+- **制作自己的样式包**：无需写代码，配好 `theme.json` 打成 `.zip` 即可导入，查看 [样式包制作指南](https://github.com/Gorden-86/DimensionalRadio-Plugins/blob/main/themes/README.md)
+
+---
+
+## 🛠️ 从源码构建
+
+环境要求：Windows 10 2004+、[.NET 10 SDK](https://dotnet.microsoft.com/)。
 
 ```powershell
-dotnet build
+# 编译并运行主程序
+dotnet build DimensionalRadio.slnx
 dotnet run --project src/DimensionalRadio.App
+
+# 运行核心单元测试
+dotnet test tests/DimensionalRadio.Core.Tests
 ```
 
-测试默认不跑；需要时：
+更多模块分层说明见 [docs/architecture.md](docs/architecture.md)。
 
-```powershell
-dotnet test
-```
+---
 
-## 第一次使用
+## 📄 隐私与许可证
 
-1. 打开 QQ 音乐 / 网易云 / Spotify，随便放一首歌。首页底部应该立刻出现歌名、歌手和封面。
-2. 进「作品库」，点「新建」建一个作品，填作品名、原名和别名。
-3. 在「歌曲」区把歌加进这个作品；也可以直接在「正在播放」页把当前歌挂到某个作品。
-4. 进「场景管理」，选作品 → 新建场景 → 指定视频或图片文件，勾上「设为该作品默认场景」。
-5. 打开「插件中心」，安装 libmpv 运行时和需要的插件；歌词、歌词面板、频谱都在这里。
-6. 回首页放歌，桌面应该跟着切；歌词面板和桌面挂件按插件设置显示。
-
-## 目录结构
-
-```
-DimensionalRadio/
-├── src/
-│   ├── DimensionalRadio.Core/          业务层，不引用 WPF
-│   │   ├── Media/                      SMTC 监听、标题清洗、繁简归一、内存补充
-│   │   ├── Context/                    作品匹配、场景调度
-│   │   ├── Wallpaper/                  libmpv 壁纸后端、桌面窗口、显示器
-│   │   ├── Plugins/                    清单、下载、索引、加载
-│   │   ├── Storage/                    SQLite 曲库、设置文件
-│   │   └── RadioRuntime.cs             把上面这些串成一条链路
-│   ├── DimensionalRadio.App/           WPF 界面、插件宿主、托盘、桌面歌词
-│   ├── DimensionalRadio.Plugin.Abstractions/  插件契约
-│   └── DimensionalRadio.Plugins.*/     官方插件工程
-├── tests/DimensionalRadio.Core.Tests/
-└── docs/
-```
-
-## 几个设计取舍
-
-**Core 不引用 WPF。** 界面拿不到数据库连接，也拿不到 SMTC 会话，只能看 `RadioState`。
-这样匹配、调度、进度这些逻辑能单独测试，插件宿主也不会和窗口生命周期缠在一起。
-
-**为什么不做模糊匹配。** ACGN 曲库同名歌太多，误判的代价比“未识别”大。宁可让用户手动关联一次，
-也不要把桌面切到不相干的作品。
-
-**为什么用 libmpv，不再用 Lively。** 进程内渲染能直接控制窗口层、切场景超时和多屏，不用把桌面
-交给另一个进程；代价是 libmpv 的 LGPL 运行时需要单独安装。旧的 Lively 后端已经移除。
-
-**插件不是随便加载的。** 清单声明 `file` / `fileMd5` / `deps`，安装和启动各校验一次 MD5；
-插件还要带契约声明，契约不匹配在实例化前就拒绝。MD5 只证明文件没被换过，不证明作者是谁，
-所以安装仍然由用户点确认。
-
-**颜色靠换字典。** 内置配色和样式包都只替换 `Palette.*.xaml` 的合并字典，控件模板引用
-`DynamicResource`；换主题不需要重建控件。
-
-## 文档
-
-- [架构与模块说明](docs/architecture.md)
-- [参考工程与复用边界](docs/reference-projects.md)
-- [AF Media Bar 复用情况说明](docs/af-media-bar-reuse.md)
-- [第三方组件与许可证](THIRD-PARTY-NOTICES.md)
-- [隐私说明](PRIVACY.md)
-
-## 许可证
-
-本项目 Apache-2.0（版权与商标归 Gorden-86，协议不授予“次元电台”名称的使用权）。
-第三方组件见 `THIRD-PARTY-NOTICES.md`。
+- **隐私政策**：见 [PRIVACY.md](PRIVACY.md)。本软件无需登录账号，曲库与配置均保存在本机；匿名版本启动统计可在「设置 → 常规」随时关闭。
+- **开源协议**：本项目以 **[Apache-2.0](LICENSE)** 协议开源（版权归 Gorden-86 所有，协议不授予“次元电台”商标与名称的使用权）。第三方开源组件与授权声明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

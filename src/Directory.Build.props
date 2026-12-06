@@ -6,6 +6,9 @@
     <PluginContractVersion>1</PluginContractVersion>
     <!-- 本仓插件的分发许可，插件工程可在自己 csproj 里覆盖；SDK 包给第三方同样的默认 -->
     <PluginLicense Condition="'$(PluginLicense)' == ''">MIT</PluginLicense>
+    <!-- 仓库采用 SHA-256 对象格式，关闭 .NET SDK 的 SourceLink Git 哈希查询以避免仅认 SHA-1 的校验报错 -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
 
   <ItemGroup>

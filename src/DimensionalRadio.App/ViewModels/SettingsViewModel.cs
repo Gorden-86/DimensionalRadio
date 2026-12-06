@@ -238,6 +238,15 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
 
     public string AppVersionText => $"v{AppVersion}";
 
+    [ObservableProperty] private bool _isCheckingUpdate;
+    [ObservableProperty] private string _updateStatusText = string.Empty;
+
+    public bool HasUpdateStatus => !string.IsNullOrWhiteSpace(UpdateStatusText);
+    public string CheckUpdateButtonText => IsCheckingUpdate ? "正在检查…" : "检查更新";
+
+    partial void OnUpdateStatusTextChanged(string value) => OnPropertyChanged(nameof(HasUpdateStatus));
+    partial void OnIsCheckingUpdateChanged(bool value) => OnPropertyChanged(nameof(CheckUpdateButtonText));
+
     [ObservableProperty] private string _loadedPluginCountText = "0 个插件";
 
     /// <summary>
@@ -1286,6 +1295,8 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
             new("全局快捷键", "快捷键", "自定义播放控制、显隐歌词与壁纸暂停快捷键", "热键 hotkey 绑定 组合键", SelectHotkeys),
             new("存储空间与视频管理", "空间", "查看缓存占用、清理与按清晰度重下视频", "硬盘 清理 缓存 视频 下载 清晰度", SelectStorage),
             new("赞助我们", "关于", "支持次元电台持续开发", "打赏 支持 捐助 sponsor", () => { SelectAbout(); OpenSponsor(); }),
+            new("检查更新", "关于", "检查 GitHub Releases 是否有新版本与更新亮点", "升级 新版本 update release", () => { SelectAbout(); _ = CheckForUpdateAsync(); }),
+            new("更新日志", "关于", "查看各版本新增功能与更新亮点", "changelog 版本 历史 变更", () => { SelectAbout(); OpenChangelog(); }),
             new("致谢与版权 / 开源许可", "关于", "查看作者署名、插件版权与开源协议", "license notice 协议 版权 隐私", SelectAbout),
         new("欢迎引导", "关于", "重新查看首次启动欢迎页与使用引导", "onboarding welcome guide 欢迎 引导 新手 上手", SelectAbout),
         new("发送匿名使用统计", "常规", "启动时仅发送软件版本号、语言与匿名启动统计，可随时关闭", "telemetry analytics umami 统计 遥测 匿名", SelectGeneral),
@@ -1344,6 +1355,48 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
 
         SearchResults = hits.Take(24).ToArray();
     }
+
+    /// <summary>检查 GitHub Releases 最新版本，发现新版时弹出更新亮点并可一键前往下载。</summary>
+    [RelayCommand]
+    private async Task CheckForUpdateAsync()
+    {
+        if (IsCheckingUpdate) return;
+        IsCheckingUpdate = true;
+        UpdateStatusText = string.Empty;
+
+        try
+        {
+            var result = await AppUpdateChecker.CheckAsync(AppVersion);
+            switch (result.Status)
+            {
+                case AppUpdateStatus.UpdateAvailable:
+                    UpdateStatusText = $"发现新版本 v{result.LatestVersion}";
+                    var markdown = $"# {result.Title}\n\n当前版本：`v{AppVersion}` → 最新版本：`v{result.LatestVersion}`\n\n---\n\n{result.ReleaseNotes}";
+                    if (TextContentWindow.ShowConsent(Application.Current.MainWindow, $"发现新版本 v{result.LatestVersion}", markdown, "前往下载")
+                        && !string.IsNullOrWhiteSpace(result.DownloadUrl))
+                    {
+                        Shell.OpenUrl(result.DownloadUrl);
+                    }
+                    break;
+
+                case AppUpdateStatus.UpToDate:
+                    UpdateStatusText = $"当前已是最新版本 v{AppVersion}";
+                    break;
+
+                default:
+                    UpdateStatusText = result.ErrorMessage ?? "检查更新失败，请稍后重试";
+                    break;
+            }
+        }
+        finally
+        {
+            IsCheckingUpdate = false;
+        }
+    }
+
+    /// <summary>查看版本更新日志（CHANGELOG.md）。</summary>
+    [RelayCommand]
+    private void OpenChangelog() => ShowLocalText("更新日志", "CHANGELOG.md");
 
     /// <summary>赞助我们弹窗。</summary>
     [RelayCommand]

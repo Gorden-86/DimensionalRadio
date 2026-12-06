@@ -30,10 +30,11 @@
 
 
   <ItemGroup>
-    <!-- 关于页要能直接打开这三份文件 -->
+    <!-- 关于页要能直接打开这四份文件 -->
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\PRIVACY.md" Link="PRIVACY.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\CHANGELOG.md" Link="CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" />
     <!-- 四套配色，一套一个文件，改色或增删只动这个目录 -->
     <None Include="Assets\palettes\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- 内置经典 ACGN 曲目识别包 -->
