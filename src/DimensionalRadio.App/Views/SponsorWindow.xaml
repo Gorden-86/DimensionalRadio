@@ -73,7 +73,7 @@
                     <StackPanel>
                         <TextBlock TextWrapping="Wrap" FontSize="13" LineHeight="22"
                                    Foreground="{DynamicResource MutedBrush}"
-                                   Text="哪怕只是一杯咖啡或奶茶，都能直接分担开发环境、测试设备与插件仓库维护的精力成本，帮助次元电台更快推进新功能、适配更多播放器并做出更多好玩原创的桌面挂件。每一份心意也会被记入后续版本的「致谢与版权」赞助者名录。" />
+                                   Text="哪怕只是一杯咖啡或奶茶，都能直接分担开发环境、测试设备与插件仓库维护的精力成本，帮助次元电台更快推进新功能、适配更多播放器并做出更多好玩原创的桌面挂件。单笔或累计满 10 元可备注昵称，登记至「致谢与版权」赞助者名录。" />
                     </StackPanel>
                 </Border>
 
@@ -98,7 +98,7 @@
                             <TextBlock Text="扫码赞赏支持" FontSize="15" FontWeight="SemiBold"
                                        Foreground="{DynamicResource AccentBrush}" />
                             <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0,8,0,16" LineHeight="20"
-                                       Text="微信 / 支付宝扫码赞赏（可备注昵称，将收录至「致谢与版权」赞助者名录）。也可以前往 GitHub 给项目点一颗 Star，或分享给同好。" />
+                                       Text="微信扫码赞赏（满 10 元可备注昵称，将登记至「致谢与版权」赞助者名录）。也可以前往 GitHub 给项目点一颗 Star，或分享给同好。" />
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="前往 GitHub 仓库" Style="{StaticResource PrimaryButton}"
                                         Padding="14,8" Click="OpenRepoClicked" />

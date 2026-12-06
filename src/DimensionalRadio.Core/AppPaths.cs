@@ -10,6 +10,9 @@ public static class AppPaths
     /// </summary>
     public static string Root { get; } = ResolveRoot();
 
+    public const string DataVersionFileName = "data-version.txt";
+
+    public static string DataVersionPath => Path.Combine(Root, DataVersionFileName);
     public static string DatabasePath => Path.Combine(Root, "radio.db");
     public static string SettingsPath => Path.Combine(Root, "settings.json");
     public static string LogDirectory => Path.Combine(Root, "logs");

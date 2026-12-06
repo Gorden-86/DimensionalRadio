@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -64,6 +65,15 @@ public partial class App : Application
 
         try
         {
+            var appVersion = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
+            // 检测到 1.0.0 以前留下的旧数据时，在任何数据库/插件加载前整目录清空并自动重启。
+            if (DataVersionGuard.ResetIfLegacy(AppPaths.Root, appVersion))
+            {
+                RestartCurrentProcess();
+                return;
+            }
+
             AppPaths.EnsureCreated();
             SongTitleNormalizer.WarmUp();
 
@@ -124,7 +134,6 @@ public partial class App : Application
             window.Show();
 
             // 匿名启动统计（用户同意引导且开关开启时才异步上报，零启动阻塞）。
-            var appVersion = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
             var screen = $"{(int)SystemParameters.PrimaryScreenWidth}x{(int)SystemParameters.PrimaryScreenHeight}";
             UmamiTelemetry.TrackAppStarted(settings, appVersion, screen);
 
@@ -603,6 +612,33 @@ public partial class App : Application
                 }
                 break;
         }
+    }
+
+    private void RestartCurrentProcess()
+    {
+        // 先释放单实例互斥体，再拉起新进程，避免新进程撞锁直接退出。
+        try
+        {
+            _instanceLock?.ReleaseMutex();
+        }
+        catch
+        {
+        }
+
+        _instanceLock?.Dispose();
+        _instanceLock = null;
+
+        var exePath = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
+        {
+            Process.Start(new ProcessStartInfo(exePath)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = AppContext.BaseDirectory
+            });
+        }
+
+        Shutdown();
     }
 
     protected override void OnExit(ExitEventArgs e)
