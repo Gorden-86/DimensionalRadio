@@ -128,6 +128,9 @@ public partial class App : Application
             var screen = $"{(int)SystemParameters.PrimaryScreenWidth}x{(int)SystemParameters.PrimaryScreenHeight}";
             UmamiTelemetry.TrackAppStarted(settings, appVersion, screen);
 
+            // 启动 3 秒后静默检查一次新版本（走全局「仓库线路」加速），仅发现新版本时弹出更新亮点。
+            _ = CheckUpdateOnStartupAsync(appVersion, settings.Current.PluginMirror);
+
             // 桌面面板插件（频谱这类）按设置上桌。窗口出来后再喊，面板才能拿对工作区尺寸。
             foreach (var panel in host.DesktopPanels)
             {
@@ -160,6 +163,31 @@ public partial class App : Application
             MessageBox.Show($"启动失败：{exception.Message}\n\n日志：{AppPaths.LogDirectory}",
                 "次元电台", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
+        }
+    }
+
+    private async Task CheckUpdateOnStartupAsync(string currentVersion, PluginMirror mirror)
+    {
+        try
+        {
+            await Task.Delay(3000);
+            var result = await AppUpdateChecker.CheckAsync(currentVersion, mirror);
+            if (result.Status != AppUpdateStatus.UpdateAvailable) return;
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (MainWindow is not { IsLoaded: true } owner) return;
+                var markdown = $"# {result.Title}\n\n当前版本：`v{currentVersion}` → 最新版本：`v{result.LatestVersion}`\n\n---\n\n{result.ReleaseNotes}";
+                if (Views.TextContentWindow.ShowConsent(owner, $"发现新版本 v{result.LatestVersion}", markdown, "前往下载")
+                    && !string.IsNullOrWhiteSpace(result.DownloadUrl))
+                {
+                    Shell.OpenUrl(result.DownloadUrl);
+                }
+            });
+        }
+        catch (Exception exception)
+        {
+            RadioLog.Warn("启动自动检查更新异常", exception);
         }
     }
 

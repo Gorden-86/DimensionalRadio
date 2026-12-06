@@ -519,16 +519,22 @@
             </Border>
         </Grid>
 
-        <!-- 轻反馈提示（拖拽配壁纸结果） -->
-        <Border x:Name="DropToast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                Margin="0,0,0,86" Padding="18,10" CornerRadius="999"
+        <!-- 右下角轻反馈浮窗气泡（拖拽配壁纸、版本检查结果等共用） -->
+        <Border x:Name="DropToast" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,26,86" Padding="16,10" CornerRadius="12"
                 Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
                 Visibility="Collapsed" IsHitTestVisible="False">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="DropToastSlide" Y="0" />
+            </Border.RenderTransform>
             <Border.Effect>
-                <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.3" />
+                <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.34" />
             </Border.Effect>
-            <TextBlock x:Name="DropToastText" FontSize="12.5" FontWeight="SemiBold"
-                       Foreground="{DynamicResource TextBrush}" />
+            <StackPanel Orientation="Horizontal">
+                <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,9,0" />
+                <TextBlock x:Name="DropToastText" FontSize="12.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+            </StackPanel>
         </Border>
 
         <!-- 窗口按钮贴右上角，不跟着内容的内边距走 -->

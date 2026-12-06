@@ -262,15 +262,15 @@
 
                         <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,4" />
 
-                        <!-- 插件仓库线路 -->
+                        <!-- 仓库线路 -->
                         <Grid Margin="0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="插件仓库线路" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="用于拉取插件清单与下载插件包，连不上 GitHub 时可选镜像" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                <TextBlock Text="仓库线路" FontSize="13.5" FontWeight="SemiBold" />
+                                <TextBlock Text="用于插件下载与版本检查更新，连不上 GitHub 时可选镜像" Style="{StaticResource Caption}" Margin="0,2,0,0" />
                             </StackPanel>
                             <ComboBox x:Name="MirrorCombo" Grid.Column="1" Style="{StaticResource Dropdown}"
                                       MinWidth="180" VerticalAlignment="Center" />

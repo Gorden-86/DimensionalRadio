@@ -267,6 +267,9 @@ public partial class MainWindow : Window
             _ => SceneResourceType.Video
         };
 
+    /// <summary>右下角弹出轻量反馈气泡，2.8 秒后自动淡出收回。</summary>
+    public void ShowToast(string message) => ShowDropToast(message);
+
     private async void ShowDropToast(string message)
     {
         _toastCts?.Cancel();
@@ -275,17 +278,19 @@ public partial class MainWindow : Window
 
         DropToastText.Text = message;
         DropToast.Visibility = Visibility.Visible;
-        DropToast.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+        DropToast.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = EaseOut });
+        DropToastSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = EaseOut });
 
         try
         {
-            await Task.Delay(2600, token);
-            var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(220));
+            await Task.Delay(2800, token);
+            var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = EaseOut };
             fadeOut.Completed += (_, _) =>
             {
                 if (!token.IsCancellationRequested) DropToast.Visibility = Visibility.Collapsed;
             };
             DropToast.BeginAnimation(OpacityProperty, fadeOut);
+            DropToastSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, 8, TimeSpan.FromMilliseconds(220)) { EasingFunction = EaseOut });
         }
         catch (OperationCanceledException)
         {

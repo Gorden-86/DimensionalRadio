@@ -438,7 +438,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="插件仓库线路" FontSize="13" VerticalAlignment="Center" />
+                                    <TextBlock Text="仓库线路" FontSize="13" VerticalAlignment="Center" />
                                     <ComboBox Grid.Column="1" Style="{StaticResource Dropdown}" MinWidth="180"
                                               ItemsSource="{Binding Mirrors}"
                                               SelectedValuePath="Value" SelectedValue="{Binding Mirror}">
@@ -1739,14 +1739,8 @@
                             </Button>
                         </StackPanel>
 
-                        <!-- 检查更新状态轻量提示 -->
-                        <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource Caption}"
-                                   Foreground="{DynamicResource AccentBrush}"
-                                   HorizontalAlignment="Center" Margin="0,12,0,0"
-                                   Visibility="{Binding HasUpdateStatus, Converter={StaticResource BoolToVisibility}}" />
-
                         <!-- 底部轻量文字链接行 -->
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
                             <StackPanel.Resources>
                                 <Style x:Key="AboutTextLink" TargetType="Button">
                                     <Setter Property="Background" Value="Transparent" />

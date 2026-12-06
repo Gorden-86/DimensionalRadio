@@ -239,12 +239,9 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     public string AppVersionText => $"v{AppVersion}";
 
     [ObservableProperty] private bool _isCheckingUpdate;
-    [ObservableProperty] private string _updateStatusText = string.Empty;
 
-    public bool HasUpdateStatus => !string.IsNullOrWhiteSpace(UpdateStatusText);
     public string CheckUpdateButtonText => IsCheckingUpdate ? "正在检查…" : "检查更新";
 
-    partial void OnUpdateStatusTextChanged(string value) => OnPropertyChanged(nameof(HasUpdateStatus));
     partial void OnIsCheckingUpdateChanged(bool value) => OnPropertyChanged(nameof(CheckUpdateButtonText));
 
     [ObservableProperty] private string _loadedPluginCountText = "0 个插件";
@@ -1291,12 +1288,12 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
             new("切歌通知", "常规 · 系统与通知", "切歌时在屏幕顶部弹出灵动岛气泡，可调停留时长与全屏显示", "灵动岛 气泡 toast 通知 动画", SelectGeneral),
             new("壁纸播放与画质增强", "常规 · 壁纸", "硬件解码、RTX 视频超分、RTX Video HDR、循环与全屏自动暂停", "mpv libmpv rtx vsr hdr 1080p 全屏 暂停 静音 音量", SelectGeneral),
             new("跟播与曲目识别", "常规 · 跟播与识别", "自动跟播、忽略浏览器 SMTC、匹配灵敏度与切歌过渡", "smtc 识别 阈值 灵敏度 浏览器 chrome edge firefox", SelectGeneral),
-            new("插件源线路", "常规 · 网络", "切换插件中心下载镜像线路", "代理 镜像 github mirror", SelectGeneral),
+            new("仓库线路", "常规 · 网络", "切换插件与版本更新的仓库加速线路", "代理 镜像 github mirror 线路 加速", SelectGeneral),
             new("全局快捷键", "快捷键", "自定义播放控制、显隐歌词与壁纸暂停快捷键", "热键 hotkey 绑定 组合键", SelectHotkeys),
             new("存储空间与视频管理", "空间", "查看缓存占用、清理与按清晰度重下视频", "硬盘 清理 缓存 视频 下载 清晰度", SelectStorage),
             new("赞助我们", "关于", "支持次元电台持续开发", "打赏 支持 捐助 sponsor", () => { SelectAbout(); OpenSponsor(); }),
             new("检查更新", "关于", "检查 GitHub Releases 是否有新版本与更新亮点", "升级 新版本 update release", () => { SelectAbout(); _ = CheckForUpdateAsync(); }),
-            new("更新日志", "关于", "查看各版本新增功能与更新亮点", "changelog 版本 历史 变更", () => { SelectAbout(); OpenChangelog(); }),
+            new("更新日志", "关于", "查看 GitHub Releases 各版本更新亮点", "changelog 版本 历史 变更", () => { SelectAbout(); _ = OpenChangelogAsync(); }),
             new("致谢与版权 / 开源许可", "关于", "查看作者署名、插件版权与开源协议", "license notice 协议 版权 隐私", SelectAbout),
         new("欢迎引导", "关于", "重新查看首次启动欢迎页与使用引导", "onboarding welcome guide 欢迎 引导 新手 上手", SelectAbout),
         new("发送匿名使用统计", "常规", "启动时仅发送软件版本号、语言与匿名启动统计，可随时关闭", "telemetry analytics umami 统计 遥测 匿名", SelectGeneral),
@@ -1356,21 +1353,19 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
         SearchResults = hits.Take(24).ToArray();
     }
 
-    /// <summary>检查 GitHub Releases 最新版本，发现新版时弹出更新亮点并可一键前往下载。</summary>
+    /// <summary>检查 GitHub Releases 最新版本（走「仓库线路」加速），已是最新或异常时弹出右下角气泡。</summary>
     [RelayCommand]
     private async Task CheckForUpdateAsync()
     {
         if (IsCheckingUpdate) return;
         IsCheckingUpdate = true;
-        UpdateStatusText = string.Empty;
 
         try
         {
-            var result = await AppUpdateChecker.CheckAsync(AppVersion);
+            var result = await AppUpdateChecker.CheckAsync(AppVersion, _runtime.Settings.PluginMirror);
             switch (result.Status)
             {
                 case AppUpdateStatus.UpdateAvailable:
-                    UpdateStatusText = $"发现新版本 v{result.LatestVersion}";
                     var markdown = $"# {result.Title}\n\n当前版本：`v{AppVersion}` → 最新版本：`v{result.LatestVersion}`\n\n---\n\n{result.ReleaseNotes}";
                     if (TextContentWindow.ShowConsent(Application.Current.MainWindow, $"发现新版本 v{result.LatestVersion}", markdown, "前往下载")
                         && !string.IsNullOrWhiteSpace(result.DownloadUrl))
@@ -1380,11 +1375,11 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
                     break;
 
                 case AppUpdateStatus.UpToDate:
-                    UpdateStatusText = $"当前已是最新版本 v{AppVersion}";
+                    ShowCornerToast($"当前已是最新版本 v{AppVersion}");
                     break;
 
                 default:
-                    UpdateStatusText = result.ErrorMessage ?? "检查更新失败，请稍后重试";
+                    ShowCornerToast(result.ErrorMessage ?? "检查更新失败，请稍后重试");
                     break;
             }
         }
@@ -1394,9 +1389,41 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
         }
     }
 
-    /// <summary>查看版本更新日志（CHANGELOG.md）。</summary>
+    private bool _isLoadingChangelog;
+
+    /// <summary>优先从 GitHub Releases 实时拉取更新日志（走「仓库线路」加速），离线或尚无 Release 时回退本地 CHANGELOG.md。</summary>
     [RelayCommand]
-    private void OpenChangelog() => ShowLocalText("更新日志", "CHANGELOG.md");
+    private async Task OpenChangelogAsync()
+    {
+        if (_isLoadingChangelog) return;
+        _isLoadingChangelog = true;
+        ShowCornerToast("正在获取更新日志…");
+
+        try
+        {
+            var remote = await AppUpdateChecker.FetchChangelogMarkdownAsync(AppVersion, _runtime.Settings.PluginMirror);
+
+            if (!string.IsNullOrWhiteSpace(remote))
+            {
+                var window = new Views.TextContentWindow("更新日志", remote);
+                if (Application.Current.MainWindow is { } owner) window.Owner = owner;
+                window.ShowDialog();
+                return;
+            }
+
+            ShowLocalText("更新日志", "CHANGELOG.md");
+        }
+        finally
+        {
+            _isLoadingChangelog = false;
+        }
+    }
+
+    private static void ShowCornerToast(string message)
+    {
+        if (Application.Current?.MainWindow is MainWindow window)
+            window.ShowToast(message);
+    }
 
     /// <summary>赞助我们弹窗。</summary>
     [RelayCommand]
