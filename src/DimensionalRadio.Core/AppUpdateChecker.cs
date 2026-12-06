@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DimensionalRadio.Core.Plugins;
@@ -22,7 +23,9 @@ public sealed record AppUpdateResult(
     string? DownloadUrl = null,
     string? ErrorMessage = null,
     string? AssetName = null,
-    string? AssetDownloadUrl = null)
+    string? AssetDownloadUrl = null,
+    string? ExpectedSha256 = null,
+    string? ChecksumFileUrl = null)
 {
     public bool HasDirectAsset => !string.IsNullOrWhiteSpace(AssetDownloadUrl) && !string.IsNullOrWhiteSpace(AssetName);
 }
@@ -92,6 +95,10 @@ public static class AppUpdateChecker
                     a.Name!.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
                     a.Name!.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
 
+            var checksumAsset = release.Assets?.FirstOrDefault(a =>
+                !string.IsNullOrWhiteSpace(a.BrowserDownloadUrl) &&
+                string.Equals(a.Name, "SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase));
+
             return new AppUpdateResult(
                 AppUpdateStatus.UpdateAvailable,
                 currentVersion,
@@ -100,7 +107,9 @@ public static class AppUpdateChecker
                 notes,
                 string.IsNullOrWhiteSpace(release.HtmlUrl) ? ReleasesPageUrl : release.HtmlUrl,
                 AssetName: asset?.Name,
-                AssetDownloadUrl: asset?.BrowserDownloadUrl);
+                AssetDownloadUrl: asset?.BrowserDownloadUrl,
+                ExpectedSha256: ExtractSha256FromDigest(asset?.Digest),
+                ChecksumFileUrl: checksumAsset?.BrowserDownloadUrl);
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -179,12 +188,17 @@ public static class AppUpdateChecker
         return null;
     }
 
-    /// <summary>按「仓库线路」内置流式下载新版安装包到本地 updates 目录，实时汇报进度。</summary>
+    /// <summary>
+    /// 按「仓库线路」内置流式下载新版安装包到本地 updates 目录，实时汇报进度，
+    /// 落盘前自动校验 SHA-256（优先使用 Release 原生 digest，缺失时自动拉取 SHA256SUMS.txt）。
+    /// </summary>
     public static async Task<string> DownloadUpdateAsync(
         string assetUrl,
         string fileName,
         PluginMirror mirror,
         IProgress<double>? progress = null,
+        string? expectedSha256 = null,
+        string? checksumFileUrl = null,
         CancellationToken cancellationToken = default)
     {
         var updatesDir = Path.Combine(AppPaths.Root, "updates");
@@ -192,6 +206,10 @@ public static class AppUpdateChecker
         var safeName = Path.GetFileName(fileName);
         var targetPath = Path.Combine(updatesDir, safeName);
         var tempPath = targetPath + ".downloading";
+
+        var expected = NormalizeSha256(expectedSha256);
+        if (expected is null && !string.IsNullOrWhiteSpace(checksumFileUrl))
+            expected = await TryFetchExpectedSha256Async(checksumFileUrl, safeName, mirror, cancellationToken);
 
         var candidates = mirror switch
         {
@@ -230,9 +248,23 @@ public static class AppUpdateChecker
                     }
                 }
 
+                if (expected is not null)
+                {
+                    var actual = await ComputeFileSha256Async(tempPath, cancellationToken);
+                    if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (File.Exists(tempPath)) File.Delete(tempPath);
+                        throw new InvalidDataException($"安装包 SHA-256 校验未通过，已拦截（期望 {expected[..12]}…，实际 {actual[..12]}…）");
+                    }
+                }
+
                 File.Move(tempPath, targetPath, overwrite: true);
                 progress?.Report(1.0);
                 return targetPath;
+            }
+            catch (InvalidDataException)
+            {
+                throw;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -242,6 +274,81 @@ public static class AppUpdateChecker
         }
 
         throw lastError ?? new HttpRequestException("下载更新失败");
+    }
+
+    private static async Task<string?> TryFetchExpectedSha256Async(
+        string checksumUrl,
+        string targetFileName,
+        PluginMirror mirror,
+        CancellationToken cancellationToken)
+    {
+        var candidates = mirror switch
+        {
+            PluginMirror.GhProxy or PluginMirror.JsDelivr => new[] { $"https://gh-proxy.com/{checksumUrl}", checksumUrl },
+            _ => new[] { checksumUrl }
+        };
+
+        foreach (var url in candidates)
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.UserAgent.ParseAdd("DimensionalRadio/1.0");
+                using var resp = await Http.SendAsync(req, cancellationToken);
+                if (!resp.IsSuccessStatusCode) continue;
+
+                var text = await resp.Content.ReadAsStringAsync(cancellationToken);
+                var parsed = ParseSha256FromChecksumFile(text, targetFileName);
+                if (parsed is not null) return parsed;
+            }
+            catch
+            {
+            }
+        }
+
+        return null;
+    }
+
+    public static string? ExtractSha256FromDigest(string? digest)
+    {
+        if (string.IsNullOrWhiteSpace(digest)) return null;
+        var trimmed = digest.Trim();
+        const string prefix = "sha256:";
+        if (trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed[prefix.Length..];
+        return NormalizeSha256(trimmed);
+    }
+
+    public static string? ParseSha256FromChecksumFile(string content, string fileName)
+    {
+        foreach (var rawLine in content.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = rawLine.Trim();
+            if (line.Length < 65) continue;
+
+            var parts = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) continue;
+
+            var hash = NormalizeSha256(parts[0]);
+            var name = parts[^1].TrimStart('*');
+            if (hash is not null && string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase))
+                return hash;
+        }
+        return null;
+    }
+
+    private static string? NormalizeSha256(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var s = raw.Trim().ToLowerInvariant();
+        return s.Length == 64 && s.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f')) ? s : null;
+    }
+
+    private static async Task<string> ComputeFileSha256Async(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = File.OpenRead(path);
+        var hash = await SHA256.HashDataAsync(stream, cancellationToken);
+        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
     private static async Task<HttpResponseMessage> SendApiWithMirrorAsync(
@@ -295,7 +402,7 @@ public static class AppUpdateChecker
         return cut > 0 ? trimmed[..cut] : trimmed;
     }
 
-    internal static bool IsNewerVersion(string current, string latest)
+    public static bool IsNewerVersion(string current, string latest)
     {
         if (!Version.TryParse(NormalizeVersionText(current), out var cur)) return false;
         if (!Version.TryParse(NormalizeVersionText(latest), out var lat)) return false;
@@ -317,5 +424,6 @@ public static class AppUpdateChecker
     {
         [JsonPropertyName("name")] public string? Name { get; set; }
         [JsonPropertyName("browser_download_url")] public string? BrowserDownloadUrl { get; set; }
+        [JsonPropertyName("digest")] public string? Digest { get; set; }
     }
 }

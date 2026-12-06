@@ -235,7 +235,9 @@ public partial class App : Application
                 result.AssetDownloadUrl!,
                 result.AssetName!,
                 mirror,
-                progress);
+                progress,
+                result.ExpectedSha256,
+                result.ChecksumFileUrl);
 
             if (task is not null) downloads?.Finish(task, "下载完成");
             main?.ShowToast($"v{result.LatestVersion} 已下载完成，已打开所在目录");
@@ -246,6 +248,12 @@ public partial class App : Application
                 Arguments = $"/select,\"{savedPath}\"",
                 UseShellExecute = true
             });
+        }
+        catch (InvalidDataException exception)
+        {
+            RadioLog.Warn("内置下载主程序校验失败", exception);
+            if (task is not null) downloads?.Finish(task, "校验失败", failed: true);
+            main?.ShowToast(exception.Message);
         }
         catch (Exception exception)
         {
