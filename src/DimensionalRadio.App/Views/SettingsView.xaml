@@ -393,7 +393,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="下载目录" FontSize="13" />
-                                        <TextBlock Text="留空默认 videos" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                        <TextBlock Text="留空默认数据目录" Style="{StaticResource Caption}" Margin="0,2,0,0" />
                                     </StackPanel>
                                     <TextBox Grid.Column="1" Style="{StaticResource InputBox}" Margin="12,0,0,0"
                                              VerticalAlignment="Center"
@@ -411,9 +411,20 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="仓库线路" FontSize="13" VerticalAlignment="Center" />
-                                    <ComboBox Grid.Column="1" Style="{StaticResource Dropdown}" MinWidth="180"
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock Text="仓库线路" FontSize="13" />
+                                        <TextBlock Text="{Binding MirrorProbeStatus}" Style="{StaticResource Caption}"
+                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                                   Visibility="{Binding HasMirrorProbeStatus, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="{Binding ProbeMirrorsButtonText}"
+                                            Style="{StaticResource GhostButton}" Padding="10,5" FontSize="12"
+                                            Margin="0,0,8,0" VerticalAlignment="Center"
+                                            Command="{Binding ProbeMirrorsCommand}"
+                                            IsEnabled="{Binding CanProbeMirrors}" />
+                                    <ComboBox Grid.Column="2" Style="{StaticResource Dropdown}" MinWidth="188"
                                               ItemsSource="{Binding Mirrors}"
                                               SelectedValuePath="Value" SelectedValue="{Binding Mirror}">
                                         <ComboBox.ItemTemplate>

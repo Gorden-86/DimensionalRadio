@@ -162,15 +162,10 @@ public static class AppUpdateChecker
             RadioLog.Warn("拉取 GitHub Releases 更新日志失败，尝试拉取远端 CHANGELOG.md", exception);
         }
 
-        // 回退按当前仓库线路拉取主仓 CHANGELOG.md（支持 jsDelivr / gh-proxy 加速）
+        // 回退按当前仓库线路拉取主仓 CHANGELOG.md
         try
         {
-            var rawUrl = mirror switch
-            {
-                PluginMirror.JsDelivr => $"https://cdn.jsdelivr.net/gh/{Repo}@main/CHANGELOG.md",
-                PluginMirror.GhProxy => $"https://gh-proxy.com/https://raw.githubusercontent.com/{Repo}/main/CHANGELOG.md",
-                _ => $"https://raw.githubusercontent.com/{Repo}/main/CHANGELOG.md"
-            };
+            var rawUrl = PluginCatalog.BuildRawUrl(mirror, Repo, "main", "CHANGELOG.md");
             using var req = new HttpRequestMessage(HttpMethod.Get, rawUrl);
             req.Headers.UserAgent.Add(new ProductInfoHeaderValue("DimensionalRadio", NormalizeVersionText(currentVersion)));
             using var resp = await Http.SendAsync(req, cancellationToken);
@@ -213,9 +208,8 @@ public static class AppUpdateChecker
 
         var candidates = mirror switch
         {
-            PluginMirror.GhProxy => new[] { $"https://gh-proxy.com/{assetUrl}", assetUrl },
-            PluginMirror.JsDelivr => new[] { $"https://gh-proxy.com/{assetUrl}", assetUrl },
-            _ => new[] { assetUrl }
+            PluginMirror.GitHub => new[] { assetUrl },
+            _ => new[] { $"https://gh-proxy.com/{assetUrl}", assetUrl }
         };
 
         using var downloadClient = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
@@ -284,8 +278,8 @@ public static class AppUpdateChecker
     {
         var candidates = mirror switch
         {
-            PluginMirror.GhProxy or PluginMirror.JsDelivr => new[] { $"https://gh-proxy.com/{checksumUrl}", checksumUrl },
-            _ => new[] { checksumUrl }
+            PluginMirror.GitHub => new[] { checksumUrl },
+            _ => new[] { $"https://gh-proxy.com/{checksumUrl}", checksumUrl }
         };
 
         foreach (var url in candidates)
@@ -360,8 +354,8 @@ public static class AppUpdateChecker
         var candidates = mirror switch
         {
             PluginMirror.GhProxy => new[] { $"https://gh-proxy.com/{apiUrl}", apiUrl },
-            PluginMirror.JsDelivr => new[] { apiUrl, $"https://gh-proxy.com/{apiUrl}" },
-            _ => new[] { apiUrl }
+            PluginMirror.GitHub => new[] { apiUrl },
+            _ => new[] { apiUrl, $"https://gh-proxy.com/{apiUrl}" }
         };
 
         Exception? lastError = null;

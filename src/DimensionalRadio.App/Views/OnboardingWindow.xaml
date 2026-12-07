@@ -246,13 +246,21 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center">
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                     <TextBlock Text="仓库线路" FontSize="13.5" FontWeight="SemiBold" />
-                                    <TextBlock Text="插件下载与检查更新线路" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                    <TextBlock x:Name="MirrorStatusText" Text="正在测速仓库线路…"
+                                               Style="{StaticResource Caption}" Margin="0,2,0,0"
+                                               TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
-                                <ComboBox x:Name="MirrorCombo" Grid.Column="1" Style="{StaticResource Dropdown}"
-                                          MinWidth="180" VerticalAlignment="Center" />
+                                <Button x:Name="RetestMirrorButton" Grid.Column="1" Content="测速"
+                                        Style="{StaticResource GhostButton}" Padding="10,5" FontSize="12"
+                                        Margin="0,0,8,0" VerticalAlignment="Center"
+                                        Click="RetestMirrorClicked" />
+                                <ComboBox x:Name="MirrorCombo" Grid.Column="2" Style="{StaticResource Dropdown}"
+                                          MinWidth="196" VerticalAlignment="Center"
+                                          SelectionChanged="MirrorSelectionChanged" />
                             </Grid>
 
                             <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,3" />

@@ -19,8 +19,15 @@ using Microsoft.Win32;
 
 namespace DimensionalRadio.App.ViewModels;
 
-/// <summary>界面上的一条线路选项。</summary>
-public sealed record MirrorOption(PluginMirror Value, string Label);
+/// <summary>界面上的一条线路选项；原地更新 Label，避免替换 ItemsSource 导致 ComboBox 丢失选中项。</summary>
+public sealed partial class MirrorOption(PluginMirror value, string label) : ObservableObject
+{
+    public PluginMirror Value { get; } = value;
+
+    [ObservableProperty] private string _label = label;
+
+    public override string ToString() => Label;
+}
 public sealed record TrackToastHoverModeOption(TrackToastHoverMode Value, string Label)
 {
     public override string ToString() => Label;
@@ -514,11 +521,68 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     }
 
     public IReadOnlyList<MirrorOption> Mirrors { get; } =
-    [
-        new(PluginMirror.GitHub, "GitHub 直连"),
-        new(PluginMirror.JsDelivr, "jsDelivr CDN"),
-        new(PluginMirror.GhProxy, "gh-proxy 代理")
-    ];
+        PluginCatalog.AllMirrors
+            .Select(m => new MirrorOption(m, PluginCatalog.GetDisplayName(m)))
+            .ToArray();
+
+    [ObservableProperty] private bool _isProbingMirrors;
+    [ObservableProperty] private string _mirrorProbeStatus = string.Empty;
+
+    public bool CanProbeMirrors => !IsProbingMirrors;
+    public bool HasMirrorProbeStatus => !string.IsNullOrWhiteSpace(MirrorProbeStatus);
+    public string ProbeMirrorsButtonText => IsProbingMirrors ? "测速中…" : "测速";
+
+    partial void OnIsProbingMirrorsChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanProbeMirrors));
+        OnPropertyChanged(nameof(ProbeMirrorsButtonText));
+    }
+
+    partial void OnMirrorProbeStatusChanged(string value) => OnPropertyChanged(nameof(HasMirrorProbeStatus));
+
+    [RelayCommand]
+    private async Task ProbeMirrorsAsync()
+    {
+        if (IsProbingMirrors) return;
+        IsProbingMirrors = true;
+        MirrorProbeStatus = "正在测速仓库线路…";
+
+        try
+        {
+            var results = await PluginCatalog.ProbeAllMirrorsAsync();
+            var current = Mirror;
+            var fastest = results
+                .Where(r => r.Reachable)
+                .OrderBy(r => r.LatencyMs)
+                .FirstOrDefault();
+
+            foreach (var option in Mirrors)
+            {
+                var baseName = PluginCatalog.GetDisplayName(option.Value);
+                var probe = results.FirstOrDefault(r => r.Mirror == option.Value);
+                option.Label = probe is null
+                    ? baseName
+                    : probe.Reachable ? $"{baseName} · {probe.LatencyMs} ms" : $"{baseName} · 超时";
+            }
+
+            if (fastest is not null)
+            {
+                Mirror = fastest.Mirror;
+                var name = PluginCatalog.GetDisplayName(fastest.Mirror);
+                MirrorProbeStatus = fastest.Mirror == current
+                    ? $"当前已是最佳线路（{name} · {fastest.LatencyMs} ms）"
+                    : $"已切换至最快线路（{name} · {fastest.LatencyMs} ms）";
+            }
+            else
+            {
+                MirrorProbeStatus = "线路测速超时，可稍后重试或手动切换";
+            }
+        }
+        finally
+        {
+            IsProbingMirrors = false;
+        }
+    }
 
     [ObservableProperty] private string _thresholdText = "70%";
     [ObservableProperty] private bool _canStartMonitoring;

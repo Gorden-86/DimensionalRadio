@@ -23,6 +23,9 @@ public partial class OnboardingWindow : Window
     private readonly TranslateTransform[] _slides;
     private readonly Border[] _dots;
     private bool _initializing = true;
+    private bool _userPickedMirror;
+    private bool _updatingMirrorItems;
+    private CancellationTokenSource? _probeCts;
     private int _step;
 
     public OnboardingWindow(RadioSettings settings, Action<RadioSettings> onSave, bool isReopen = false)
@@ -40,6 +43,15 @@ public partial class OnboardingWindow : Window
         _initializing = false;
 
         UpdateStepUi(animate: false, forward: true);
+        Closed += (_, _) =>
+        {
+            _probeCts?.Cancel();
+            _probeCts?.Dispose();
+            _probeCts = null;
+        };
+
+        // 窗口加载后立刻在后台并发测速，等用户看完欢迎页和隐私政策滑到设置页时已经测好并自动选定最快线路。
+        Loaded += (_, _) => _ = ProbeMirrorsAsync(autoSelect: !_isReopen);
     }
 
     private void LoadPrivacyDocument()
@@ -58,18 +70,7 @@ public partial class OnboardingWindow : Window
         else
             DarkSchemeRadio.IsChecked = true;
 
-        MirrorCombo.ItemsSource = new[]
-        {
-            "GitHub 直连",
-            "jsDelivr 加速",
-            "gh-proxy 镜像"
-        };
-        MirrorCombo.SelectedIndex = _settings.PluginMirror switch
-        {
-            PluginMirror.JsDelivr => 1,
-            PluginMirror.GhProxy => 2,
-            _ => 0
-        };
+        ApplyMirrorItems(null, _settings.PluginMirror);
 
         IgnoreBrowserCheck.IsChecked = _settings.IgnoreBrowserSmtc;
         TrackToastCheck.IsChecked = _settings.TrackToastEnabled;
@@ -77,6 +78,98 @@ public partial class OnboardingWindow : Window
         VsrCheck.IsChecked = _settings.EnableVsr;
         DownloadDirectoryBox.Text = _settings.DownloadDirectory;
     }
+
+    private void RetestMirrorClicked(object sender, RoutedEventArgs e)
+    {
+        _userPickedMirror = false;
+        _ = ProbeMirrorsAsync(autoSelect: true);
+    }
+
+    private void MirrorSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing || _updatingMirrorItems) return;
+        _userPickedMirror = true;
+    }
+
+    private async Task ProbeMirrorsAsync(bool autoSelect)
+    {
+        _probeCts?.Cancel();
+        _probeCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _probeCts = cts;
+
+        RetestMirrorButton.IsEnabled = false;
+        MirrorStatusText.Text = "正在测速仓库线路…";
+
+        IReadOnlyList<MirrorProbeResult> results;
+        try
+        {
+            results = await PluginCatalog.ProbeAllMirrorsAsync(cancellationToken: cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (cts.IsCancellationRequested) return;
+
+        var currentMirror = IndexToMirror(MirrorCombo.SelectedIndex);
+        var fastest = results
+            .Where(r => r.Reachable)
+            .OrderBy(r => r.LatencyMs)
+            .FirstOrDefault();
+
+        var targetMirror = autoSelect && !_userPickedMirror && fastest is not null
+            ? fastest.Mirror
+            : currentMirror;
+
+        ApplyMirrorItems(results, targetMirror);
+
+        if (fastest is not null)
+        {
+            MirrorStatusText.Text = autoSelect && !_userPickedMirror
+                ? $"已自动选择最快线路（{PluginCatalog.GetDisplayName(fastest.Mirror)} · {fastest.LatencyMs} ms）"
+                : $"最快线路：{PluginCatalog.GetDisplayName(fastest.Mirror)} · {fastest.LatencyMs} ms";
+        }
+        else
+        {
+            MirrorStatusText.Text = "线路测速超时，可手动切换或重新测速";
+        }
+
+        RetestMirrorButton.IsEnabled = true;
+    }
+
+    private void ApplyMirrorItems(IReadOnlyList<MirrorProbeResult>? results, PluginMirror selected)
+    {
+        _updatingMirrorItems = true;
+        try
+        {
+            string Label(PluginMirror mirror)
+            {
+                var name = PluginCatalog.GetDisplayName(mirror);
+                var probe = results?.FirstOrDefault(r => r.Mirror == mirror);
+                if (probe is null) return name;
+                return probe.Reachable ? $"{name} · {probe.LatencyMs} ms" : $"{name} · 超时";
+            }
+
+            MirrorCombo.ItemsSource = PluginCatalog.AllMirrors.Select(Label).ToArray();
+            var idx = -1;
+            for (var i = 0; i < PluginCatalog.AllMirrors.Count; i++)
+            {
+                if (PluginCatalog.AllMirrors[i] == selected) { idx = i; break; }
+            }
+            MirrorCombo.SelectedIndex = idx >= 0 ? idx : 0;
+        }
+        finally
+        {
+            _updatingMirrorItems = false;
+        }
+    }
+
+    private static PluginMirror IndexToMirror(int index) =>
+        index >= 0 && index < PluginCatalog.AllMirrors.Count
+            ? PluginCatalog.AllMirrors[index]
+            : PluginMirror.GitHub;
 
     private void BrowseDownloadDirectoryClicked(object sender, RoutedEventArgs e)
     {
@@ -134,12 +227,7 @@ public partial class OnboardingWindow : Window
     private void ApplyAndSavePreferences()
     {
         _settings.ColorScheme = LightSchemeRadio.IsChecked == true ? "Light" : "Dark";
-        _settings.PluginMirror = MirrorCombo.SelectedIndex switch
-        {
-            1 => PluginMirror.JsDelivr,
-            2 => PluginMirror.GhProxy,
-            _ => PluginMirror.GitHub
-        };
+        _settings.PluginMirror = IndexToMirror(MirrorCombo.SelectedIndex);
         _settings.IgnoreBrowserSmtc = IgnoreBrowserCheck.IsChecked == true;
         _settings.TrackToastEnabled = TrackToastCheck.IsChecked == true;
         _settings.TelemetryEnabled = TelemetryCheck.IsChecked == true;

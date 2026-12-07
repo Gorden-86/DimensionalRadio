@@ -83,16 +83,15 @@ public static class SponsorsStore
 
     private static string[] BuildCandidateUrls(PluginMirror mirror)
     {
-        var jsDelivr = $"https://cdn.jsdelivr.net/gh/{Repo}@{Branch}/{FileName}";
-        var ghProxy = $"https://gh-proxy.com/https://raw.githubusercontent.com/{Repo}/{Branch}/{FileName}";
-        var raw = $"https://raw.githubusercontent.com/{Repo}/{Branch}/{FileName}";
-
-        return mirror switch
+        var ordered = new List<PluginMirror> { mirror };
+        foreach (var candidate in PluginCatalog.AllMirrors)
         {
-            PluginMirror.JsDelivr => [jsDelivr, ghProxy, raw],
-            PluginMirror.GhProxy => [ghProxy, jsDelivr, raw],
-            _ => [raw, jsDelivr]
-        };
+            if (candidate != mirror) ordered.Add(candidate);
+        }
+
+        return ordered
+            .Select(m => PluginCatalog.BuildRawUrl(m, Repo, Branch, FileName))
+            .ToArray();
     }
 
     private static IReadOnlyList<SponsorEntry>? Parse(string json)

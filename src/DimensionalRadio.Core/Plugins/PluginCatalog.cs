@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -67,8 +69,17 @@ public enum PluginMirror
     JsDelivr,
 
     /// <summary>gh-proxy 反向代理。不缓存，改完清单基本立刻可见。</summary>
-    GhProxy
+    GhProxy,
+
+    /// <summary>jsdMirror 国内镜像（兼容 jsDelivr 路径规则）。</summary>
+    JsdMirror,
+
+    /// <summary>Bili33 CDN（/gh/owner/repo@ref/path 代理 GitHub Raw）。</summary>
+    Bili33
 }
+
+/// <summary>单条插件仓库线路的连通性与延迟测速结果。</summary>
+public sealed record MirrorProbeResult(PluginMirror Mirror, bool Reachable, int LatencyMs);
 
 /// <summary>插件附带的一个依赖文件。和插件本体一样要登记 MD5，否则照样拒绝加载。</summary>
 public sealed record PluginDependency(string File, string Md5);
@@ -95,13 +106,95 @@ public sealed class PluginCatalog
 
     public PluginCatalog(PluginMirror mirror) => _mirror = mirror;
 
-    /// <summary>按选定的镜像拼清单地址。</summary>
-    public static string BuildUrl(PluginMirror mirror) => mirror switch
+    /// <summary>全部可选仓库线路（顺序同时用于设置页、引导页和测速）。</summary>
+    public static IReadOnlyList<PluginMirror> AllMirrors { get; } =
+    [
+        PluginMirror.GitHub,
+        PluginMirror.JsDelivr,
+        PluginMirror.JsdMirror,
+        PluginMirror.Bili33,
+        PluginMirror.GhProxy
+    ];
+
+    /// <summary>线路统一展示名称。</summary>
+    public static string GetDisplayName(PluginMirror mirror) => mirror switch
     {
-        PluginMirror.JsDelivr => $"https://cdn.jsdelivr.net/gh/{Repository}@{Branch}/{IndexPath}",
-        PluginMirror.GhProxy => $"https://gh-proxy.com/https://raw.githubusercontent.com/{Repository}/{Branch}/{IndexPath}",
-        _ => $"https://raw.githubusercontent.com/{Repository}/{Branch}/{IndexPath}"
+        PluginMirror.JsDelivr => "jsDelivr 加速",
+        PluginMirror.JsdMirror => "jsdMirror 镜像",
+        PluginMirror.Bili33 => "Bili33 CDN",
+        PluginMirror.GhProxy => "gh-proxy 镜像",
+        _ => "GitHub 直连"
     };
+
+    /// <summary>按选定线路拼任意 GitHub 仓库文件的 Raw 下载地址。</summary>
+    public static string BuildRawUrl(PluginMirror mirror, string repository, string branch, string path)
+    {
+        var cleanPath = path.TrimStart('/');
+        return mirror switch
+        {
+            PluginMirror.JsDelivr => $"https://cdn.jsdelivr.net/gh/{repository}@{branch}/{cleanPath}",
+            PluginMirror.JsdMirror => $"https://cdn.jsdmirror.com/gh/{repository}@{branch}/{cleanPath}",
+            PluginMirror.Bili33 => $"https://cdn.bili33.top/gh/{repository}@{branch}/{cleanPath}",
+            PluginMirror.GhProxy => $"https://gh-proxy.com/https://raw.githubusercontent.com/{repository}/{branch}/{cleanPath}",
+            _ => $"https://raw.githubusercontent.com/{repository}/{branch}/{cleanPath}"
+        };
+    }
+
+    /// <summary>按选定的镜像拼插件清单地址。</summary>
+    public static string BuildUrl(PluginMirror mirror) => BuildRawUrl(mirror, Repository, Branch, IndexPath);
+
+    /// <summary>
+    /// 并发探测全部仓库线路的真实 HTTPS 连通性与响应延迟（走系统代理，比 ICMP ping 更贴近实际下载）。
+    /// </summary>
+    public static async Task<IReadOnlyList<MirrorProbeResult>> ProbeAllMirrorsAsync(
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        var limit = timeout ?? TimeSpan.FromMilliseconds(3500);
+        var tasks = AllMirrors.Select(m => ProbeMirrorAsync(m, limit, cancellationToken)).ToArray();
+        return await Task.WhenAll(tasks);
+    }
+
+    private static async Task<MirrorProbeResult> ProbeMirrorAsync(
+        PluginMirror mirror,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        linked.CancelAfter(timeout);
+
+        var url = BuildUrl(mirror);
+        var sw = Stopwatch.StartNew();
+
+        try
+        {
+            using var headReq = new HttpRequestMessage(HttpMethod.Head, url);
+            using var headResp = await Http.SendAsync(headReq, HttpCompletionOption.ResponseHeadersRead, linked.Token);
+            if (headResp.IsSuccessStatusCode)
+            {
+                sw.Stop();
+                return new MirrorProbeResult(mirror, true, Math.Max(1, (int)sw.ElapsedMilliseconds));
+            }
+
+            if (headResp.StatusCode == HttpStatusCode.MethodNotAllowed)
+            {
+                sw.Restart();
+                using var getReq = new HttpRequestMessage(HttpMethod.Get, url);
+                using var getResp = await Http.SendAsync(getReq, HttpCompletionOption.ResponseHeadersRead, linked.Token);
+                if (getResp.IsSuccessStatusCode)
+                {
+                    sw.Stop();
+                    return new MirrorProbeResult(mirror, true, Math.Max(1, (int)sw.ElapsedMilliseconds));
+                }
+            }
+        }
+        catch
+        {
+            // 超时或断连统一视为不可达，不抛异常打断其他线路测速。
+        }
+
+        return new MirrorProbeResult(mirror, false, int.MaxValue);
+    }
 
     public async Task<IReadOnlyList<PluginEntry>> FetchAsync(CancellationToken cancellationToken = default)
     {
