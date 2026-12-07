@@ -40,7 +40,6 @@ internal sealed class DesktopWallpaperWindow : IDisposable
     private const uint RdwInvalidate = 0x0001;
     private const uint RdwErase = 0x0004;
     private const uint RdwAllChildren = 0x0080;
-    private const uint RdwUpdateNow = 0x0100;
     private static readonly IntPtr DpiAwarenessContextUnaware = new(-1);
 
     private const string ClassName = "DimensionalRadioWallpaper";
@@ -349,7 +348,8 @@ internal sealed class DesktopWallpaperWindow : IDisposable
     {
         if (host != IntPtr.Zero && IsWindow(host))
         {
-            RedrawWindow(host, IntPtr.Zero, IntPtr.Zero, RdwInvalidate | RdwErase | RdwAllChildren | RdwUpdateNow);
+            // 绝不带 RDW_UPDATENOW：跨进程向 explorer 同步发 WM_PAINT 极易在切换壁纸时互锁（AppHangXProcB1）。
+            RedrawWindow(host, IntPtr.Zero, IntPtr.Zero, RdwInvalidate | RdwErase | RdwAllChildren);
         }
     }
 

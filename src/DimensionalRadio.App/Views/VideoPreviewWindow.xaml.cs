@@ -29,7 +29,7 @@ public partial class VideoPreviewWindow : Window
         }
 
         var settings = runtime.Settings;
-        var quality = new MpvQualityOptions(settings.EnableVsr, settings.EnableRtxHdr, settings.EnableNis);
+        var quality = MpvQualityOptions.FromSettings(settings);
         _player = new MpvPreviewPlayer(
             MpvLibrary.ResolvePath(),
             settings.PreviewVolume,

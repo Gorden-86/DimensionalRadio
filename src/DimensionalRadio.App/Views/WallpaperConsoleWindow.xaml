@@ -33,13 +33,10 @@
         <Border x:Name="Shell" Width="52" Height="14"
                 HorizontalAlignment="Center" VerticalAlignment="Bottom"
                 CornerRadius="7"
-                Background="#E2131722"
-                BorderBrush="#29FFFFFF"
+                Background="#EB131722"
+                BorderBrush="#38FFFFFF"
                 BorderThickness="1"
                 ClipToBounds="True">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="22" ShadowDepth="6" Opacity="0.45" Color="#000000" />
-            </Border.Effect>
 
             <Grid>
                 <!-- 收起态：与桌面歌词横条一致的极简发光胶囊杠 -->
@@ -47,8 +44,10 @@
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Background="#B8FFFFFF" />
 
-                <!-- 展开态：毛玻璃壁纸进度控制台 -->
-                <Grid x:Name="Console" Visibility="Collapsed" Margin="18,12,18,12">
+                <!-- 展开态：固定内容尺寸避免动画期间每帧重排 Slider 与按钮 -->
+                <Grid x:Name="Console" Visibility="Collapsed" Opacity="0"
+                      Width="372" Height="86"
+                      HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />

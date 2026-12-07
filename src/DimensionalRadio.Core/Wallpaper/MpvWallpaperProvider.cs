@@ -1,7 +1,16 @@
 namespace DimensionalRadio.Core.Wallpaper;
 
-/// <summary>画质增强开关。VSR/HDR 靠 NVIDIA 驱动滤镜，NIS 是 MIT shader 兜底。</summary>
-public sealed record MpvQualityOptions(bool EnableVsr, bool EnableRtxHdr, bool EnableNis);
+/// <summary>画质增强开关。RTX/Intel VSR 走 D3D11 硬件滤镜，NIS 走着色器，去色带走 mpv 内置 deband。</summary>
+public sealed record MpvQualityOptions(
+    bool EnableVsr,
+    bool EnableRtxHdr,
+    bool EnableNis,
+    bool EnableIntelVsr = false,
+    bool EnableDeband = false)
+{
+    public static MpvQualityOptions FromSettings(Storage.RadioSettings settings) =>
+        new(settings.EnableVsr, settings.EnableRtxHdr, settings.EnableNis, settings.EnableIntelVsr, settings.EnableDeband);
+}
 
 /// <summary>
 /// 基于 libmpv 的壁纸后端：进程内渲染到桌面 WorkerW 层。
@@ -89,13 +98,27 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
                 return;
             }
 
-            TearDown();
+            // 仅画质设置变化且壁纸窗口仍存活时，只重建 mpv 实例、原地复用已挂载的桌面窗口，
+            // 避免在播放中反复 DestroyWindow / SetParent 惊动 explorer 窗口树引发 AppHangXProcB1。
+            DesktopWallpaperWindow? reusableWindow = null;
+            if (_qualityDirty && _window is { IsAlive: true })
+            {
+                _mpv?.Command("stop");
+                TeardownMpv();
+                _currentPath = null;
+                reusableWindow = _window;
+                reusableWindow.Show(true);
+            }
+            else
+            {
+                TearDown();
+            }
 
             var interop = MpvInterop.TryLoad(_dllPath)
                 ?? throw new WallpaperException("libmpv DLL 加载失败");
 
-            var window = new DesktopWallpaperWindow();
-            if (!window.Create(_monitorIndex))
+            var window = reusableWindow ?? new DesktopWallpaperWindow();
+            if (reusableWindow is null && !window.Create(_monitorIndex))
             {
                 interop.Dispose();
                 throw new WallpaperException("创建桌面壁纸窗口失败");
@@ -103,7 +126,7 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
 
             if (!ConfigureAndStart(interop, window.Handle, resourcePath))
             {
-                window.Destroy();
+                if (reusableWindow is null) window.Destroy();
                 interop.Dispose();
                 throw new WallpaperException("libmpv 初始化失败，看看日志里的具体原因");
             }
@@ -165,10 +188,16 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
         return loaded;
     }
 
-    /// <summary>壁纸与预览播放器共用同一套画质增强配置（RTX VSR / RTX HDR / NIS 锐化）。</summary>
+    /// <summary>壁纸与预览播放器共用同一套画质增强配置（RTX/Intel VSR、RTX HDR、NIS 锐化、去色带）。</summary>
     internal static void ApplyQualityOptions(MpvInterop mpv, MpvQualityOptions quality, string targetLabel)
     {
-        if (quality.EnableVsr || quality.EnableRtxHdr)
+        if (quality.EnableIntelVsr && !quality.EnableVsr)
+        {
+            const string filter = "d3d11vpp=scaling-mode=intel:scale=2.0";
+            SetOption(mpv, "vf", filter);
+            RadioLog.Info($"libmpv({targetLabel})：已配置画质滤镜 vf={filter}");
+        }
+        else if (quality.EnableVsr || quality.EnableRtxHdr)
         {
             var vppArgs = new List<string>();
             if (quality.EnableVsr)
@@ -186,21 +215,33 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
             SetOption(mpv, "vf", filter);
             RadioLog.Info($"libmpv({targetLabel})：已配置画质滤镜 vf={filter}");
         }
-        if (quality.EnableNis && !quality.EnableVsr)
+
+        if (quality.EnableNis && !quality.EnableVsr && !quality.EnableIntelVsr)
         {
-            // NIS 是 MIT shader，非 RTX 卡也能用；与 RTX VSR 互斥，不与 SDR 转 HDR 冲突。
+            // NIS 是 MIT shader，全显卡可用；与硬件 VSR 互斥，不与 SDR 转 HDR / 去色带冲突。
             var userShader = Path.Combine(AppPaths.Root, "shaders", "NVScaler.glsl");
             var builtinShader = Path.Combine(AppContext.BaseDirectory, "Assets", "shaders", "NVScaler.glsl");
             var shader = File.Exists(userShader) ? userShader : builtinShader;
             if (File.Exists(shader))
             {
-                SetOption(mpv, "glsl-shader", shader);
+                // libmpv 的 mpv_set_option_string 只认复数 glsl-shaders（单数 glsl-shader 仅 CLI 别名会被跳过）。
+                SetOption(mpv, "glsl-shaders", shader);
                 RadioLog.Info($"libmpv({targetLabel})：已启用 NIS 锐化（{shader}）");
             }
             else
             {
                 RadioLog.Warn($"libmpv({targetLabel})：没有找到 NVScaler.glsl，跳过 NIS 锐化");
             }
+        }
+
+        if (quality.EnableDeband)
+        {
+            SetOption(mpv, "deband", "yes");
+            SetOption(mpv, "deband-iterations", "2");
+            SetOption(mpv, "deband-threshold", "35");
+            SetOption(mpv, "deband-range", "20");
+            SetOption(mpv, "deband-grain", "12");
+            RadioLog.Info($"libmpv({targetLabel})：已启用画面去色带（deband）");
         }
     }
 

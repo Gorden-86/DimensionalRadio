@@ -87,7 +87,7 @@ public sealed class RadioRuntime : IDisposable
         var dll = MpvLibrary.ResolvePath();
 
         var mpv = new MpvWallpaperProvider(dll, settings.WallpaperMonitor);
-        mpv.UpdateQuality(new MpvQualityOptions(settings.EnableVsr, settings.EnableRtxHdr, settings.EnableNis));
+        mpv.UpdateQuality(MpvQualityOptions.FromSettings(settings));
 
         RadioLog.Info(mpv.IsAvailable
             ? $"壁纸后端：libmpv（{dll}）"
@@ -731,8 +731,10 @@ public sealed class RadioRuntime : IDisposable
 
         var qualityChanged =
             settings.EnableVsr != old.EnableVsr ||
+            settings.EnableIntelVsr != old.EnableIntelVsr ||
             settings.EnableRtxHdr != old.EnableRtxHdr ||
-            settings.EnableNis != old.EnableNis;
+            settings.EnableNis != old.EnableNis ||
+            settings.EnableDeband != old.EnableDeband;
         var browserFilterChanged = settings.IgnoreBrowserSmtc != old.IgnoreBrowserSmtc;
 
         _settings.Save(settings);
@@ -754,7 +756,7 @@ public sealed class RadioRuntime : IDisposable
         }
         else if (qualityChanged && _wallpaper is MpvWallpaperProvider mpv)
         {
-            mpv.UpdateQuality(new MpvQualityOptions(settings.EnableVsr, settings.EnableRtxHdr, settings.EnableNis));
+            mpv.UpdateQuality(MpvQualityOptions.FromSettings(settings));
             if (_state.CurrentScene is { } activeScene)
             {
                 RadioLog.Info("壁纸画质设置已更新，正在重新应用当前壁纸");

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -25,9 +26,9 @@ public partial class WallpaperConsoleWindow : Window
     private const double ExpandedRadius = 16;
 
     private const double EdgeGap = 6;
-    private const double AnimationSeconds = 0.2;
+    private const double ExpandSeconds = 0.30;
+    private const double CollapseSeconds = 0.24;
     private const double DimOpacity = 0.42;
-    private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(16);
 
     private static readonly Brush AutoBadgeBg = FrozenBrush(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
     private static readonly Brush AutoBadgeFg = FrozenBrush(Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF));
@@ -53,7 +54,8 @@ public partial class WallpaperConsoleWindow : Window
     private readonly DispatcherTimer _collapseDelay;
     private readonly DispatcherTimer _dimDelay;
     private readonly DispatcherTimer _guideHideDelay;
-    private readonly DispatcherTimer _animation;
+    private readonly Stopwatch _animWatch = new();
+    private bool _animating;
 
     private bool _expanded;
     private bool _dockedTop;
@@ -66,7 +68,7 @@ public partial class WallpaperConsoleWindow : Window
     private double _toWidth;
     private double _toHeight;
     private double _toRadius;
-    private double _elapsed;
+    private double _animDuration = ExpandSeconds;
 
     public WallpaperConsoleWindow(RadioRuntime runtime)
     {
@@ -102,9 +104,6 @@ public partial class WallpaperConsoleWindow : Window
             _guideHideDelay.Stop();
             HideGuideBubble();
         };
-
-        _animation = new DispatcherTimer { Interval = FrameInterval };
-        _animation.Tick += (_, _) => Animate();
 
         Loaded += (_, _) =>
         {
@@ -184,7 +183,7 @@ public partial class WallpaperConsoleWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _animation.Stop();
+        StopAnimation();
         _refresh.Stop();
         _collapseDelay.Stop();
         _dimDelay.Stop();
@@ -253,9 +252,8 @@ public partial class WallpaperConsoleWindow : Window
         _expanded = true;
         HideGuideBubble();
         Console.Visibility = Visibility.Visible;
-        IdlePill.Visibility = Visibility.Collapsed;
 
-        AnimateTo(ExpandedWidth, ExpandedHeight, ExpandedRadius);
+        AnimateTo(ExpandedWidth, ExpandedHeight, ExpandedRadius, ExpandSeconds);
     }
 
     private void Collapse()
@@ -263,10 +261,11 @@ public partial class WallpaperConsoleWindow : Window
         if (!_expanded) return;
 
         _expanded = false;
-        AnimateTo(CollapsedWidth, CollapsedHeight, CollapsedRadius);
+        IdlePill.Visibility = Visibility.Visible;
+        AnimateTo(CollapsedWidth, CollapsedHeight, CollapsedRadius, CollapseSeconds);
     }
 
-    private void AnimateTo(double width, double height, double radius)
+    private void AnimateTo(double width, double height, double radius, double durationSeconds)
     {
         _fromWidth = Shell.Width;
         _fromHeight = Shell.Height;
@@ -274,35 +273,76 @@ public partial class WallpaperConsoleWindow : Window
         _toWidth = width;
         _toHeight = height;
         _toRadius = radius;
-        _elapsed = 0;
+        _animDuration = durationSeconds;
 
-        _animation.Start();
+        _animWatch.Restart();
+        if (!_animating)
+        {
+            _animating = true;
+            CompositionTarget.Rendering += OnRenderFrame;
+        }
     }
 
-    private void Animate()
+    private void StopAnimation()
     {
-        _elapsed = Math.Min(_elapsed + FrameInterval.TotalSeconds, AnimationSeconds);
+        if (!_animating) return;
+        _animating = false;
+        CompositionTarget.Rendering -= OnRenderFrame;
+        _animWatch.Stop();
+    }
 
-        var t = _elapsed / AnimationSeconds;
-        var eased = 1 - Math.Pow(1 - t, 3);
+    private void OnRenderFrame(object? sender, EventArgs e)
+    {
+        var elapsed = _animWatch.Elapsed.TotalSeconds;
+        var t = Math.Clamp(elapsed / _animDuration, 0, 1);
+
+        // 与切歌灵动岛保持同一套节奏：展开 0.30s 四次方缓出、内容略微延迟淡入；收起 0.24s 三次方缓入缓出、内容先淡出再缩回。
+        var eased = _expanded ? EaseOutQuart(t) : EaseInOutCubic(t);
 
         Shell.Width = _fromWidth + (_toWidth - _fromWidth) * eased;
         Shell.Height = _fromHeight + (_toHeight - _fromHeight) * eased;
         Shell.CornerRadius = new CornerRadius(_fromRadius + (_toRadius - _fromRadius) * eased);
 
-        if (_elapsed < AnimationSeconds) return;
-
-        _animation.Stop();
-
-        if (!_expanded)
+        if (_expanded)
         {
+            Console.Opacity = Math.Clamp((t - 0.22) / 0.68, 0, 1);
+            IdlePill.Opacity = Math.Clamp(1.0 - t * 3.0, 0, 1);
+        }
+        else
+        {
+            Console.Opacity = Math.Clamp(1.0 - t * 2.4, 0, 1);
+            IdlePill.Opacity = Math.Clamp((t - 0.45) / 0.55, 0, 1);
+        }
+
+        if (t < 1) return;
+
+        StopAnimation();
+
+        if (_expanded)
+        {
+            Console.Opacity = 1;
+            IdlePill.Opacity = 0;
+            IdlePill.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            Console.Opacity = 0;
+            IdlePill.Opacity = 1;
             Console.Visibility = Visibility.Collapsed;
-            IdlePill.Visibility = Visibility.Visible;
             _dimDelay.Interval = TimeSpan.FromSeconds(3);
             _dimDelay.Start();
             if (ForceGuidePreview) TryShowFirstTimeGuide();
         }
     }
+
+    private static double EaseOutQuart(double t)
+    {
+        var inv = 1.0 - t;
+        return 1.0 - inv * inv * inv * inv;
+    }
+
+    private static double EaseInOutCubic(double t) =>
+        t < 0.5 ? 4.0 * t * t * t : 1.0 - Math.Pow(-2.0 * t + 2.0, 3.0) / 2.0;
 
     private void Brighten()
     {

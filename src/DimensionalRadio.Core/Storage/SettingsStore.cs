@@ -30,11 +30,17 @@ public sealed class RadioSettings
     /// <summary>NVIDIA 驱动层视频超分（VSR），需要 RTX 卡且驱动已开启 RTX 视频增强。</summary>
     public bool EnableVsr { get; set; } = false;
 
+    /// <summary>Intel 驱动层视频超分（VSR），需要 Intel 10 代及以上核显或 Arc 独显。</summary>
+    public bool EnableIntelVsr { get; set; } = false;
+
     /// <summary>NVIDIA 驱动层 SDR→HDR，需要 RTX 卡 + HDR10 显示器 + 系统 HDR 已开。</summary>
     public bool EnableRtxHdr { get; set; } = false;
 
     /// <summary>NIS shader（MIT），非 RTX 卡也能用的放大锐化兜底；默认关闭。</summary>
     public bool EnableNis { get; set; } = false;
+
+    /// <summary>mpv 内置画面去色带（deband），消除低码率二次元视频暗部与渐变色块断层。</summary>
+    public bool EnableDeband { get; set; } = false;
 
     /// <summary>壁纸渲染到哪块显示器，0 是主屏。</summary>
     public int WallpaperMonitor { get; set; } = 0;

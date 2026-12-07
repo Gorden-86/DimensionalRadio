@@ -56,7 +56,7 @@ public partial class BiliVideoPickerWindow : Window
         _runtime = runtime;
 
         var settings = runtime.Settings;
-        var quality = new MpvQualityOptions(settings.EnableVsr, settings.EnableRtxHdr, settings.EnableNis);
+        var quality = MpvQualityOptions.FromSettings(settings);
         _player = new MpvPreviewPlayer(mpvDllPath, settings.PreviewVolume, settings.PreviewMuted, settings.PreviewSpeed, quality);
         _nowPlayingTitle = nowPlayingTitle?.Trim();
 

@@ -366,6 +366,20 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Intel 视频超分" FontSize="13" />
+                                        <TextBlock Text="依赖 Intel 10 代及以上核显或 Arc 独显与驱动 VSR" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource Check}" IsChecked="{Binding EnableIntelVsr}" />
+                                </Grid>
+
+                                <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" />
+
+                                <Grid Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="SDR 转 HDR" FontSize="13" />
                                         <TextBlock Text="依赖 RTX 显卡与 HDR 显示器" Style="{StaticResource Caption}" Margin="0,2,0,0" />
                                     </StackPanel>
@@ -381,6 +395,20 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="NIS 锐化" FontSize="13" VerticalAlignment="Center" />
                                     <CheckBox Grid.Column="1" Style="{StaticResource Check}" IsChecked="{Binding EnableNis}" />
+                                </Grid>
+
+                                <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" />
+
+                                <Grid Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="画面去色带" FontSize="13" />
+                                        <TextBlock Text="平滑暗部与渐变色块断层" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource Check}" IsChecked="{Binding EnableDeband}" />
                                 </Grid>
 
                                 <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" />

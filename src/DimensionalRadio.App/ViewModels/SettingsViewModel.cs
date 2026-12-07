@@ -190,8 +190,10 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     public string DatabasePath => AppPaths.DatabasePath;
 
     [ObservableProperty] private bool _enableVsr;
+    [ObservableProperty] private bool _enableIntelVsr;
     [ObservableProperty] private bool _enableRtxHdr;
     [ObservableProperty] private bool _enableNis;
+    [ObservableProperty] private bool _enableDeband;
     [ObservableProperty] private int _wallpaperMonitor;
     [ObservableProperty] private bool _autoSwitch = true;
     [ObservableProperty] private double _threshold = 0.7;
@@ -862,8 +864,10 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
         var settings = _runtime.Settings.Clone();
 
         settings.EnableVsr = EnableVsr;
+        settings.EnableIntelVsr = EnableIntelVsr;
         settings.EnableRtxHdr = EnableRtxHdr;
         settings.EnableNis = EnableNis;
+        settings.EnableDeband = EnableDeband;
         settings.WallpaperMonitor = WallpaperMonitor;
         settings.AutoSwitchEnabled = AutoSwitch;
         settings.ConfidenceThreshold = Math.Clamp(Threshold, 0.5, 1.0);
@@ -924,8 +928,10 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
         var settings = _runtime.Settings;
 
         EnableVsr = settings.EnableVsr;
+        EnableIntelVsr = settings.EnableIntelVsr;
         EnableRtxHdr = settings.EnableRtxHdr;
         EnableNis = settings.EnableNis;
+        EnableDeband = settings.EnableDeband;
 
         // 显示器可能拔了或者插了新的，重建列表；存的编号对不上就退回主屏。
         WallpaperMonitors = Monitors.All();
@@ -1205,17 +1211,42 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
 
     partial void OnEnableVsrChanged(bool value)
     {
-        if (!_suppress && value && EnableNis) EnableNis = false;
+        if (!_suppress && value)
+        {
+            if (EnableIntelVsr) EnableIntelVsr = false;
+            if (EnableNis) EnableNis = false;
+        }
         ScheduleSave();
     }
 
-    partial void OnEnableRtxHdrChanged(bool value) => ScheduleSave();
+    partial void OnEnableIntelVsrChanged(bool value)
+    {
+        if (!_suppress && value)
+        {
+            if (EnableVsr) EnableVsr = false;
+            if (EnableRtxHdr) EnableRtxHdr = false;
+            if (EnableNis) EnableNis = false;
+        }
+        ScheduleSave();
+    }
+
+    partial void OnEnableRtxHdrChanged(bool value)
+    {
+        if (!_suppress && value && EnableIntelVsr) EnableIntelVsr = false;
+        ScheduleSave();
+    }
 
     partial void OnEnableNisChanged(bool value)
     {
-        if (!_suppress && value && EnableVsr) EnableVsr = false;
+        if (!_suppress && value)
+        {
+            if (EnableVsr) EnableVsr = false;
+            if (EnableIntelVsr) EnableIntelVsr = false;
+        }
         ScheduleSave();
     }
+
+    partial void OnEnableDebandChanged(bool value) => ScheduleSave();
     partial void OnWallpaperMonitorChanged(int value) => ScheduleSave();
     partial void OnWallpaperMonitorsChanged(IReadOnlyList<MonitorBounds> value) =>
         OnPropertyChanged(nameof(HasMultipleMonitors));
@@ -1477,7 +1508,7 @@ private void OnToastMonitorToggled()
             new("开机自动启动", "常规 · 系统", "随 Windows 登录自动启动", "自启 startup", SelectGeneral),
             new("任务栏缩略图显示封面", "常规 · 系统", "鼠标悬停任务栏图标时显示专辑封面", "封面 缩略图 taskbar", SelectGeneral),
             new("切歌通知与位置预览", "通知", "设置通知位置、悬停行为、停留时长、多显示器与即时预览", "灵动岛 气泡 toast 通知 动画 位置 悬停 多屏 预览", SelectNotification),
-            new("壁纸播放与画质增强", "常规 · 壁纸", "硬件解码、RTX 视频超分、RTX Video HDR、循环与全屏自动暂停", "mpv libmpv rtx vsr hdr 1080p 全屏 暂停 静音 音量", SelectGeneral),
+            new("壁纸播放与画质增强", "常规 · 壁纸", "硬件解码、RTX/Intel 视频超分、SDR 转 HDR、NIS 锐化与画面去色带", "mpv libmpv rtx intel vsr hdr nis 锐化 去色带 deband 1080p 全屏 暂停", SelectGeneral),
             new("跟播与曲目识别", "常规 · 跟播与识别", "自动跟播、忽略浏览器 SMTC、匹配灵敏度与切歌过渡", "smtc 识别 阈值 灵敏度 浏览器 chrome edge firefox", SelectGeneral),
             new("仓库线路", "常规 · 网络", "切换插件与版本更新的仓库加速线路", "代理 镜像 github mirror 线路 加速", SelectGeneral),
             new("全局快捷键", "快捷键", "自定义播放控制、显隐歌词与壁纸暂停快捷键", "热键 hotkey 绑定 组合键", SelectHotkeys),
