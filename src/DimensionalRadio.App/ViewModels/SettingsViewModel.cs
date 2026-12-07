@@ -1566,7 +1566,7 @@ private void OnToastMonitorToggled()
 
     private void ShowUpdatePrompt(AppUpdateResult result)
     {
-        var markdown = $"# {result.Title}\n\n当前版本：`v{AppVersion}` → 最新版本：`v{result.LatestVersion}`\n\n---\n\n{result.ReleaseNotes}";
+        var markdown = $"# {result.Title}\n\n当前版本：`v{AppVersion}` → 最新版本：`v{result.LatestVersion}`\n\n{result.ReleaseNotes}";
         var choice = TextContentWindow.ShowUpdatePrompt(Application.Current.MainWindow, $"发现新版本 v{result.LatestVersion}", markdown);
         if (choice == UpdatePromptChoice.Download)
         {
