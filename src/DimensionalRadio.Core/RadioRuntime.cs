@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using DimensionalRadio.Core.Context;
 using DimensionalRadio.Core.Media;
 using DimensionalRadio.Core.Media.Playback;
@@ -18,6 +20,10 @@ namespace DimensionalRadio.Core;
 public sealed class RadioRuntime : IDisposable
 {
     private static readonly TimeSpan MediaReadTimeout = TimeSpan.FromSeconds(3);
+    private static readonly HttpClient CoverHttp = new() { Timeout = TimeSpan.FromSeconds(6) };
+
+    private readonly ConcurrentDictionary<string, byte[]> _hdCoverCache = new(StringComparer.Ordinal);
+    private string? _fetchingCoverUrl;
 
     private readonly SmtcMediaMonitor _monitor = new();
     private readonly LibraryStore _store;
@@ -498,18 +504,98 @@ public sealed class RadioRuntime : IDisposable
         var current = State;
         if (!string.Equals(current.Playback.Title, playback.Title, StringComparison.Ordinal)) return;
 
-        Volatile.Write(ref _state, current with
+        var normalizedCoverUrl = NormalizeHdCoverUrl(progress.CoverUrl);
+        byte[]? cachedHdCover = null;
+        if (_settings.Current.EnhanceCoverArtwork && !string.IsNullOrWhiteSpace(normalizedCoverUrl))
         {
-            Playback = current.Playback with
+            _hdCoverCache.TryGetValue(normalizedCoverUrl, out cachedHdCover);
+        }
+
+        var updatedPlayback = current.Playback with
+        {
+            PositionSeconds = Math.Clamp(progress.PositionSeconds, 0, progress.DurationSeconds),
+            DurationSeconds = progress.DurationSeconds,
+            TimelineUpdatedAt = DateTimeOffset.Now,
+            CanonicalTitle = progress.CanonicalTitle,
+            CanonicalArtist = progress.CanonicalArtist,
+            CanonicalAlbum = progress.CanonicalAlbum,
+            NetEaseSongId = progress.NetEaseSongId ?? current.Playback.NetEaseSongId,
+            CoverUrl = normalizedCoverUrl ?? current.Playback.CoverUrl,
+            Artwork = cachedHdCover ?? current.Playback.Artwork
+        };
+
+        var coverUpgraded = cachedHdCover is not null && !ReferenceEquals(current.Playback.Artwork, cachedHdCover);
+        var nextState = current with { Playback = updatedPlayback };
+        Volatile.Write(ref _state, nextState);
+
+        if (coverUpgraded)
+        {
+            StateChanged?.Invoke(this, nextState);
+        }
+        else if (_settings.Current.EnhanceCoverArtwork &&
+                 !string.IsNullOrWhiteSpace(normalizedCoverUrl) &&
+                 cachedHdCover is null &&
+                 !string.Equals(_fetchingCoverUrl, normalizedCoverUrl, StringComparison.Ordinal))
+        {
+            _fetchingCoverUrl = normalizedCoverUrl;
+            _ = FetchHdCoverAsync(playback.Title, normalizedCoverUrl);
+        }
+    }
+
+    private static string? NormalizeHdCoverUrl(string? rawUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrl)) return null;
+        var trimmed = rawUrl.Trim();
+        if (trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            trimmed = "https://" + trimmed[7..];
+        if (!trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        // 网易云原图常达数 MB，拼 ?param=800y800 兼顾 800×800 高清画质与百毫秒级加载速度。
+        if (trimmed.Contains("music.126.net", StringComparison.OrdinalIgnoreCase) &&
+            !trimmed.Contains("param=", StringComparison.OrdinalIgnoreCase))
+        {
+            var sep = trimmed.Contains('?') ? '&' : '?';
+            return $"{trimmed}{sep}param=800y800";
+        }
+
+        return trimmed;
+    }
+
+    private async Task FetchHdCoverAsync(string expectedTitle, string url)
+    {
+        try
+        {
+            var bytes = await CoverHttp.GetByteArrayAsync(url, _lifetime.Token);
+            if (bytes.Length < 1024) return;
+
+            if (_hdCoverCache.Count >= 16) _hdCoverCache.Clear();
+            _hdCoverCache[url] = bytes;
+
+            var current = State;
+            if (!_settings.Current.EnhanceCoverArtwork) return;
+            if (!current.Playback.HasSession || !string.Equals(current.Playback.Title, expectedTitle, StringComparison.Ordinal))
+                return;
+
+            var nextState = current with
             {
-                PositionSeconds = Math.Clamp(progress.PositionSeconds, 0, progress.DurationSeconds),
-                DurationSeconds = progress.DurationSeconds,
-                TimelineUpdatedAt = DateTimeOffset.Now,
-                CanonicalTitle = progress.CanonicalTitle,
-                CanonicalArtist = progress.CanonicalArtist,
-                CanonicalAlbum = progress.CanonicalAlbum
-            }
-        });
+                Playback = current.Playback with { Artwork = bytes, CoverUrl = url }
+            };
+            Volatile.Write(ref _state, nextState);
+            StateChanged?.Invoke(this, nextState);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            RadioLog.Info($"高清封面拉取失败，保留 SMTC 封面：{ex.Message}");
+        }
+        finally
+        {
+            if (string.Equals(_fetchingCoverUrl, url, StringComparison.Ordinal))
+                _fetchingCoverUrl = null;
+        }
     }
 
     /// <summary>手动触发一次识别。</summary>
@@ -836,6 +922,42 @@ public sealed class RadioRuntime : IDisposable
             {
                 PublishDisconnected();
                 return;
+            }
+
+            // 切歌首拍即尝试读取一次内存补充信息，确保网易云 songId（直拉歌词）与高清封面 URL 第一时间就绪。
+            if (_settings.Current.UsePlaybackSupplement &&
+                _supplements.FirstOrDefault(item => item.Matches(playback.SourceId)) is { } initSupplement &&
+                initSupplement.TryRead(playback) is { } initProgress)
+            {
+                var normalizedCoverUrl = NormalizeHdCoverUrl(initProgress.CoverUrl);
+                byte[]? cachedHdCover = null;
+                if (_settings.Current.EnhanceCoverArtwork && !string.IsNullOrWhiteSpace(normalizedCoverUrl))
+                    _hdCoverCache.TryGetValue(normalizedCoverUrl, out cachedHdCover);
+
+                playback = playback with
+                {
+                    PositionSeconds = initProgress.DurationSeconds > 0
+                        ? Math.Clamp(initProgress.PositionSeconds, 0, initProgress.DurationSeconds)
+                        : playback.PositionSeconds,
+                    DurationSeconds = initProgress.DurationSeconds > 0
+                        ? initProgress.DurationSeconds
+                        : playback.DurationSeconds,
+                    CanonicalTitle = initProgress.CanonicalTitle ?? playback.CanonicalTitle,
+                    CanonicalArtist = initProgress.CanonicalArtist ?? playback.CanonicalArtist,
+                    CanonicalAlbum = initProgress.CanonicalAlbum ?? playback.CanonicalAlbum,
+                    NetEaseSongId = initProgress.NetEaseSongId ?? playback.NetEaseSongId,
+                    CoverUrl = normalizedCoverUrl ?? playback.CoverUrl,
+                    Artwork = cachedHdCover ?? playback.Artwork
+                };
+
+                if (_settings.Current.EnhanceCoverArtwork &&
+                    !string.IsNullOrWhiteSpace(normalizedCoverUrl) &&
+                    cachedHdCover is null &&
+                    !string.Equals(_fetchingCoverUrl, normalizedCoverUrl, StringComparison.Ordinal))
+                {
+                    _fetchingCoverUrl = normalizedCoverUrl;
+                    _ = FetchHdCoverAsync(playback.Title, normalizedCoverUrl);
+                }
             }
 
             var identity = BuildIdentity(playback);

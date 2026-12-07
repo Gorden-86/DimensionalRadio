@@ -259,6 +259,20 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="高清封面增强" FontSize="13" />
+                                        <TextBlock Text="自动拉取高清专辑封面替代模糊缩略图" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource Check}" IsChecked="{Binding EnhanceCoverArtwork}" />
+                                </Grid>
+
+                                <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" />
+
+                                <Grid Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
                                     <TextBlock Text="忽略浏览器媒体" FontSize="13" VerticalAlignment="Center" />
                                     <CheckBox Grid.Column="1" Style="{StaticResource Check}" IsChecked="{Binding IgnoreBrowserSmtc}" />
                                 </Grid>

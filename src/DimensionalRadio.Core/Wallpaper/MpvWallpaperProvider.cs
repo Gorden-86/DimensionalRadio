@@ -164,6 +164,11 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
         SetOption(mpv, "keep-open", "yes");
         SetOption(mpv, "stop-screensaver", "no");
 
+        // 最小权限加固：壁纸只放本地文件，禁用外部脚本、ytdl 与非 file 协议，阻断恶意播放列表/SSRF。
+        SetOption(mpv, "load-scripts", "no");
+        SetOption(mpv, "ytdl", "no");
+        SetOption(mpv, "demuxer-lavf-o", "protocol_whitelist=file");
+
         // D3D11 渲染 + 直接硬解：保持 vo=gpu 避免 gpu-next 在 Win11 桌面层触发全屏隐藏任务栏。
         SetOption(mpv, "vo", "gpu");
         SetOption(mpv, "gpu-context", "d3d11");

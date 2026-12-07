@@ -235,48 +235,101 @@ public partial class MainWindow : Window
     /// <summary>换主题时把标题栏也刷过来，不然窗口顶上一块黑。</summary>
     public void ApplyTitleBarTheme(bool dark) => WindowAppearance.Apply(this, dark);
 
-    // ============ 拖拽本地视频/图片/网页直接给当前歌曲配壁纸 ============
+    // ============ 拖拽导入作品包（.drpack / .json）或本地视频/图片/网页 ============
 
     private CancellationTokenSource? _toastCts;
+    private DispatcherTimer? _dragLeaveTimer;
+
+    private enum DropKind { None, Pack, Media }
+
+    private void CancelPendingDragHide() => _dragLeaveTimer?.Stop();
+
+    private void ScheduleDragHide()
+    {
+        if (_dragLeaveTimer is null)
+        {
+            _dragLeaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
+            _dragLeaveTimer.Tick += (_, _) =>
+            {
+                _dragLeaveTimer.Stop();
+                DropOverlay.Visibility = Visibility.Collapsed;
+            };
+        }
+        _dragLeaveTimer.Stop();
+        _dragLeaveTimer.Start();
+    }
 
     private void OnWindowDragEnter(object sender, DragEventArgs e)
     {
-        var file = ExtractWallpaperFile(e.Data);
-        if (file is null) return;
+        CancelPendingDragHide();
+        var (kind, file) = ExtractDroppedFile(e.Data);
+        var title = ResolveDropTitle(kind);
+        if (kind == DropKind.None || file is null || title is null) return;
 
         e.Effects = DragDropEffects.Copy;
         e.Handled = true;
+        DropTitleText.Text = title;
         DropFileText.Text = Path.GetFileName(file);
         DropOverlay.Visibility = Visibility.Visible;
     }
 
     private void OnWindowDragOver(object sender, DragEventArgs e)
     {
-        var file = ExtractWallpaperFile(e.Data);
-        if (file is null)
+        CancelPendingDragHide();
+        var (kind, file) = ExtractDroppedFile(e.Data);
+        var title = ResolveDropTitle(kind);
+        if (kind == DropKind.None || file is null || title is null)
         {
             e.Effects = DragDropEffects.None;
+            DropOverlay.Visibility = Visibility.Collapsed;
             return;
         }
 
+        DropTitleText.Text = title;
+        DropFileText.Text = Path.GetFileName(file);
+        DropOverlay.Visibility = Visibility.Visible;
         e.Effects = DragDropEffects.Copy;
         e.Handled = true;
     }
 
     private void OnWindowDragLeave(object sender, DragEventArgs e)
     {
-        var pos = e.GetPosition(this);
-        if (pos.X <= 0 || pos.Y <= 0 || pos.X >= ActualWidth || pos.Y >= ActualHeight)
-            DropOverlay.Visibility = Visibility.Collapsed;
+        // 不用坐标边界判断：若资源管理器重叠盖在主窗口上方，鼠标拖回资源管理器时坐标仍在主窗口矩形内。
+        // 改用 80ms 防抖隐藏：窗口内跨子控件会立刻被下一次 DragOver 取消，真离开窗口或松手取消后必定收起浮层。
+        ScheduleDragHide();
     }
 
     private async void OnWindowDrop(object sender, DragEventArgs e)
     {
+        CancelPendingDragHide();
         DropOverlay.Visibility = Visibility.Collapsed;
-        var file = ExtractWallpaperFile(e.Data);
-        if (file is null) return;
+        var (kind, file) = ExtractDroppedFile(e.Data);
+        if (kind == DropKind.None || file is null || ResolveDropTitle(kind) is null) return;
 
         e.Handled = true;
+
+        // 1. 拖入 .drpack / .json：先让 OLE IDropTarget::Drop 立刻返回释放资源管理器拖拽状态，再在下一帧弹确认窗。
+        if (kind == DropKind.Pack)
+        {
+            if (DataContext is MainViewModel mainVm)
+            {
+                var packPath = file;
+                _ = Dispatcher.BeginInvoke(async () => await mainVm.Library.ImportDroppedPackFileAsync(packPath));
+            }
+            return;
+        }
+
+        // 2. 拖入视频 / 图片 / 网页：在场景库页且已选中作品时，直接绑定到当前场景（或新建场景）。
+        var type = ResolveWallpaperType(file);
+        if (DataContext is MainViewModel vm &&
+            string.Equals(vm.SelectedNav?.Key, "library", StringComparison.OrdinalIgnoreCase) &&
+            vm.Library.SelectedWork is not null)
+        {
+            vm.Library.AssignDroppedMedia(file, type);
+            return;
+        }
+
+        // 3. 首页 / 正在播放页：设为当前播放歌曲壁纸。
         var runtime = App.Runtime;
         if (runtime is null || runtime.State.TrackId is null)
         {
@@ -284,7 +337,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        var type = ResolveWallpaperType(file);
         if (type == SceneResourceType.Video && !MpvLibrary.IsAvailable())
         {
             ShowDropToast("视频壁纸需要 libmpv，请先在插件中心安装");
@@ -302,20 +354,48 @@ public partial class MainWindow : Window
         }
     }
 
-    private static string? ExtractWallpaperFile(IDataObject data)
+    /// <summary>按当前停留的页面决定是否接受拖放以及浮层标题；返回 null 表示当前页不接受该类型文件。</summary>
+    private string? ResolveDropTitle(DropKind kind)
     {
-        if (!data.GetDataPresent(DataFormats.FileDrop)) return null;
-        if (data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return null;
+        if (kind == DropKind.Pack) return "松手导入作品 / 场景包";
+        if (kind != DropKind.Media || DataContext is not MainViewModel vm) return null;
+
+        var page = vm.SelectedNav?.Key;
+        if (string.Equals(page, "library", StringComparison.OrdinalIgnoreCase))
+        {
+            if (vm.Library.SelectedWork is not { } workItem) return null;
+            return vm.Library.SelectedScene is { } scene
+                ? $"松手设为场景「{scene.Name}」的素材"
+                : $"松手为「{workItem.Work.Name}」新建场景";
+        }
+
+        if (string.Equals(page, "home", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(page, "nowplaying", StringComparison.OrdinalIgnoreCase))
+        {
+            return "松手设为当前歌曲的壁纸";
+        }
+
+        // 插件中心、设置页等不接收视频/图片/网页拖放，避免误触发配壁纸浮层。
+        return null;
+    }
+
+    private static (DropKind Kind, string? Path) ExtractDroppedFile(IDataObject data)
+    {
+        if (!data.GetDataPresent(DataFormats.FileDrop)) return (DropKind.None, null);
+        if (data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return (DropKind.None, null);
 
         var first = files[0];
-        if (!File.Exists(first)) return null;
+        if (!File.Exists(first)) return (DropKind.None, null);
 
         var ext = Path.GetExtension(first).ToLowerInvariant();
-        return ext is ".mp4" or ".webm" or ".mkv" or ".mov" or ".avi"
+        if (ext is ".drpack" or ".json") return (DropKind.Pack, first);
+
+        if (ext is ".mp4" or ".webm" or ".mkv" or ".mov" or ".avi" or ".wmv"
             or ".jpg" or ".jpeg" or ".png" or ".webp" or ".bmp" or ".gif"
-            or ".html" or ".htm"
-            ? first
-            : null;
+            or ".html" or ".htm")
+            return (DropKind.Media, first);
+
+        return (DropKind.None, null);
     }
 
     private static SceneResourceType ResolveWallpaperType(string path) =>

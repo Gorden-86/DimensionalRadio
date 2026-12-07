@@ -510,7 +510,7 @@
                 <StackPanel HorizontalAlignment="Center">
                     <TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="34"
                                Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
-                    <TextBlock Text="松手设为当前歌曲的壁纸" FontSize="17" FontWeight="SemiBold"
+                    <TextBlock x:Name="DropTitleText" Text="松手设为当前歌曲的壁纸" FontSize="17" FontWeight="SemiBold"
                                Margin="0,14,0,0" HorizontalAlignment="Center" />
                     <TextBlock x:Name="DropFileText" Style="{StaticResource Caption}"
                                Margin="0,6,0,0" HorizontalAlignment="Center"

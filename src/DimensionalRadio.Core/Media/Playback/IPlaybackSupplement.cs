@@ -9,7 +9,8 @@ namespace DimensionalRadio.Core.Media.Playback;
 /// 用来搜歌词比 SMTC 原文准。没有就是 null，不硬凑。
 /// </summary>
 public sealed record TrackProgress(double PositionSeconds, double DurationSeconds, bool IsPlaying,
-    string? CanonicalTitle = null, string? CanonicalArtist = null, string? CanonicalAlbum = null);
+    string? CanonicalTitle = null, string? CanonicalArtist = null, string? CanonicalAlbum = null,
+    string? NetEaseSongId = null, string? CoverUrl = null);
 
 /// <summary>
 /// 播放进度的补充来源。

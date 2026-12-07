@@ -13,6 +13,7 @@ using DimensionalRadio.Core.Plugins;
 using DimensionalRadio.Core.Themes;
 using DimensionalRadio.Core.Storage;
 using DimensionalRadio.Core.Telemetry;
+using Microsoft.Win32;
 
 namespace DimensionalRadio.App;
 
@@ -49,14 +50,20 @@ public partial class App : Application
         base.OnStartup(e);
 
         // 一个用户只开一个：再点一次就把已经开着的叫到前台，自己退掉。
+        var launchPackPath = ExtractPackArgument(e.Args);
         _instanceLock = new Mutex(initiallyOwned: true, @"Local\DimensionalRadio.SingleInstance", out var isFirst);
 
         if (!isFirst)
         {
+            if (!string.IsNullOrWhiteSpace(launchPackPath))
+                WritePendingPackHandoff(launchPackPath);
             PostMessage(HwndBroadcast, ActivateMessage, IntPtr.Zero, IntPtr.Zero);
             Shutdown();
             return;
         }
+
+        // 为当前用户注册 .drpack 原生文件关联（绿色版 / 安装版均生效），双击直接用次元电台打开。
+        EnsureDrPackFileAssociation();
 
         // 所有窗口——包括插件自己弹的——统一圆角和标题栏配色，别每个窗口抄一遍。
         WindowAppearance.RegisterForAllWindows();
@@ -166,6 +173,16 @@ public partial class App : Application
             _hotkeys = new GlobalHotkeyManager(OnHotkeyTriggered);
             Hotkeys = _hotkeys;
             _hotkeys.Apply(settings.Current.HotkeysEnabled, settings.Current.Hotkeys);
+
+            if (!string.IsNullOrWhiteSpace(launchPackPath))
+            {
+                var pathToOpen = launchPackPath;
+                _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () =>
+                {
+                    if (MainWindow?.DataContext is MainViewModel vm)
+                        await vm.Library.ImportDroppedPackFileAsync(pathToOpen);
+                });
+            }
         }
         catch (Exception exception)
         {
@@ -192,7 +209,7 @@ public partial class App : Application
             await Dispatcher.InvokeAsync(() =>
             {
                 if (MainWindow is not { IsLoaded: true } owner) return;
-                var markdown = $"# {result.Title}\n\n当前版本：`v{currentVersion}` → 最新版本：`v{result.LatestVersion}`\n\n---\n\n{result.ReleaseNotes}";
+                var markdown = $"# {result.Title}\n\n当前版本：`v{currentVersion}` → 最新版本：`v{result.LatestVersion}`\n\n{result.ReleaseNotes}";
                 var choice = Views.TextContentWindow.ShowUpdatePrompt(owner, $"发现新版本 v{result.LatestVersion}", markdown);
                 if (choice == Views.UpdatePromptChoice.Download)
                 {
@@ -572,10 +589,100 @@ public partial class App : Application
             // 前台窗口有系统限制，借一下 Topmost 再放下，基本都能到最前面。
             window.Topmost = true;
             window.Topmost = false;
+
+            // 若是用户双击 .drpack 唤起的，把待打开路径接过来弹出预览确认窗。
+            var pendingPack = ConsumePendingPackHandoff();
+            if (!string.IsNullOrWhiteSpace(pendingPack) && window.DataContext is MainViewModel vm)
+                _ = vm.Library.ImportDroppedPackFileAsync(pendingPack);
         }));
 
         return IntPtr.Zero;
     }
+
+    private static string PendingPackHandoffPath => Path.Combine(AppPaths.Root, "pending-open-pack.txt");
+
+    private static string? ExtractPackArgument(string[] args)
+    {
+        foreach (var arg in args)
+        {
+            var trimmed = arg.Trim().Trim('"');
+            if (string.IsNullOrWhiteSpace(trimmed)) continue;
+            if ((trimmed.EndsWith(WorkPackService.FullExtension, StringComparison.OrdinalIgnoreCase) ||
+                 trimmed.EndsWith(WorkPackService.LightExtension, StringComparison.OrdinalIgnoreCase)) &&
+                File.Exists(trimmed))
+            {
+                return trimmed;
+            }
+        }
+        return null;
+    }
+
+    private static void WritePendingPackHandoff(string filePath)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.Root);
+            File.WriteAllText(PendingPackHandoffPath, filePath);
+        }
+        catch
+        {
+        }
+    }
+
+    private static string? ConsumePendingPackHandoff()
+    {
+        try
+        {
+            if (!File.Exists(PendingPackHandoffPath)) return null;
+            var path = File.ReadAllText(PendingPackHandoffPath).Trim();
+            File.Delete(PendingPackHandoffPath);
+            return File.Exists(path) ? path : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>在 HKCU\Software\Classes 注册 .drpack 关联与图标，无需管理员权限。</summary>
+    private static void EnsureDrPackFileAssociation()
+    {
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath)) return;
+
+            const string progId = "DimensionalRadio.WorkPack";
+            var desiredCommand = $"\"{exePath}\" \"%1\"";
+
+            using var existingCmd = Registry.CurrentUser.OpenSubKey($@"Software\Classes\{progId}\shell\open\command");
+            var currentCommand = existingCmd?.GetValue(null) as string;
+            if (string.Equals(currentCommand, desiredCommand, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            using (var extKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{WorkPackService.FullExtension}"))
+            {
+                extKey.SetValue(null, progId);
+            }
+            using (var progKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{progId}"))
+            {
+                progKey.SetValue(null, "次元电台作品包");
+                using var iconKey = progKey.CreateSubKey("DefaultIcon");
+                iconKey.SetValue(null, $"\"{exePath}\",0");
+                using var cmdKey = progKey.CreateSubKey(@"shell\open\command");
+                cmdKey.SetValue(null, desiredCommand);
+            }
+
+            SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero); // SHCNE_ASSOCCHANGED
+        }
+        catch (Exception ex)
+        {
+            RadioLog.Info($"注册 .drpack 文件关联跳过：{ex.Message}");
+        }
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(int wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int RegisterWindowMessage(string message);

@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -14,6 +15,7 @@ public sealed class WorkPackManifest
     public int SchemaVersion { get; set; } = 1;
     public string Name { get; set; } = string.Empty;
     public string Author { get; set; } = string.Empty;
+    public string Version { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public DateTimeOffset ExportedAt { get; set; } = DateTimeOffset.Now;
     public List<WorkPackWork> Works { get; set; } = [];
@@ -56,13 +58,19 @@ public sealed class WorkPackScene
     public List<string> BoundTrackTitles { get; set; } = [];
 }
 
+public sealed record PendingSceneDownload(int SceneId, string SceneName, string SourceRef, double? OffsetSeconds = null);
+
+public sealed record SceneConflictInfo(string WorkName, string SceneName, string ExistingPath, string? IncomingAssetFile);
+
 public sealed record WorkPackImportResult(
     int WorksAdded,
     int WorksMerged,
     int TracksAdded,
     int ScenesAdded,
     int AssetsExtracted,
-    IReadOnlyList<int>? AddedWorkIds = null);
+    IReadOnlyList<int>? AddedWorkIds = null,
+    IReadOnlyList<PendingSceneDownload>? PendingDownloads = null,
+    int ScenesOverwritten = 0);
 
 public sealed record InstalledWorkPackRecord(
     string PackId,
@@ -81,6 +89,19 @@ public static partial class WorkPackService
     public const string LightExtension = ".drscene.json";
     public const string FullExtension = ".drpack";
     public const string ShareCodePrefix = "DR1:";
+
+    // .drpack 加密容器头：4 字节魔数 "DRPK" + 1 字节版本(0x01) + 12 字节随机 Nonce + 16 字节 GCM Auth Tag + 密文。
+    private static readonly byte[] PackMagic = "DRPK"u8.ToArray();
+    private const byte PackFormatVersion = 0x01;
+    private const int PackNonceSize = 12;
+    private const int PackTagSize = 16;
+    private static readonly byte[] PackKey = SHA256.HashData("DimensionalRadio.DrPack.v1::AES-256-GCM::2026"u8);
+
+    private static readonly HashSet<string> AllowedAssetExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4", ".mkv", ".webm", ".mov", ".avi", ".wmv",
+        ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"
+    };
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -102,24 +123,154 @@ public static partial class WorkPackService
     private static partial Regex ShareCodeRegex();
 
     /// <summary>生成单场景轻量分享口令（DR1:...），自动附带归属作品、绑定歌曲、BV 号与同步偏移。</summary>
-    public static string ExportSceneShareCode(LibraryStore store, int sceneId)
+    public static string ExportSceneShareCode(LibraryStore store, int sceneId, string? author = null)
     {
         var manifest = BuildSceneManifest(store, sceneId, includeAssets: false, out _, out var workName, out var sceneName);
+        if (!string.IsNullOrWhiteSpace(author)) manifest.Author = author.Trim();
         return $"【次元电台】{workName} · {sceneName}{Environment.NewLine}{EncodeShareCode(manifest)}";
     }
 
     /// <summary>生成整部作品轻量分享口令（DR1:...），含全部歌曲与场景配置。</summary>
-    public static string ExportWorkShareCode(LibraryStore store, int workId)
+    public static string ExportWorkShareCode(LibraryStore store, int workId, string? author = null)
     {
         var manifest = BuildWorkManifest(store, workId, includeAssets: false, out _);
+        if (!string.IsNullOrWhiteSpace(author)) manifest.Author = author.Trim();
         return $"【次元电台】{manifest.Name}（作品合集）{Environment.NewLine}{EncodeShareCode(manifest)}";
     }
 
     /// <summary>导出单场景离线完整包（.drpack）：只打当前这一条场景及其本地素材。</summary>
-    public static int ExportSceneFullPack(LibraryStore store, int sceneId, string destinationPath)
+    public static int ExportSceneFullPack(LibraryStore store, int sceneId, string destinationPath, string? author = null, string? version = null)
     {
         var manifest = BuildSceneManifest(store, sceneId, includeAssets: true, out var assetFiles, out _, out _);
+        if (!string.IsNullOrWhiteSpace(author)) manifest.Author = author.Trim();
+        if (!string.IsNullOrWhiteSpace(version)) manifest.Version = version.Trim();
         return WriteZipPack(manifest, assetFiles, destinationPath);
+    }
+
+    /// <summary>检查待导入清单元数据里，哪些场景会与本地已有且非空的同名场景冲突。</summary>
+    public static IReadOnlyList<SceneConflictInfo> FindSceneConflicts(LibraryStore store, WorkPackManifest manifest)
+    {
+        var conflicts = new List<SceneConflictInfo>();
+        var existingWorks = store.GetWorks().ToList();
+
+        foreach (var item in manifest.Works)
+        {
+            if (string.IsNullOrWhiteSpace(item.Name)) continue;
+            var existingWork = FindMatchingWork(existingWorks, item);
+            if (existingWork is null) continue;
+
+            var existingScenes = store.GetScenes(existingWork.Id);
+            foreach (var packScene in item.Scenes)
+            {
+                if (string.IsNullOrWhiteSpace(packScene.Name)) continue;
+                var matched = existingScenes.FirstOrDefault(s =>
+                    string.Equals(s.Name, packScene.Name.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (matched is not null &&
+                    !string.IsNullOrWhiteSpace(matched.ResourcePath) &&
+                    File.Exists(matched.ResourcePath))
+                {
+                    conflicts.Add(new SceneConflictInfo(
+                        existingWork.Name,
+                        matched.Name,
+                        matched.ResourcePath,
+                        packScene.AssetFile));
+                }
+            }
+        }
+
+        return conflicts;
+    }
+
+    /// <summary>从 .drpack 中解压单个素材到指定临时目录，供导入前预览缩略图与视频播放。</summary>
+    public static string? ExtractAssetToTemp(string packagePath, string assetRelativePath, string tempDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(packagePath) || !File.Exists(packagePath)) return null;
+        if (string.IsNullOrWhiteSpace(assetRelativePath)) return null;
+
+        try
+        {
+            var normalized = assetRelativePath.Replace('\\', '/').TrimStart('/');
+            using var archive = OpenPackArchive(packagePath);
+            var entry = archive.GetEntry(normalized);
+            if (entry is null) return null;
+
+            var fileName = Path.GetFileName(normalized);
+            if (string.IsNullOrWhiteSpace(fileName) || !IsSafeMediaAsset(entry, fileName)) return null;
+
+            Directory.CreateDirectory(tempDirectory);
+            var target = Path.Combine(tempDirectory, fileName);
+            if (!File.Exists(target))
+                entry.ExtractToFile(target, overwrite: true);
+            return target;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>仅预读 .drpack 或 .json 里的清单元数据（不解压素材），供导入确认窗预览。</summary>
+    public static bool TryInspectPackFile(string filePath, out WorkPackManifest? manifest, out string? error)
+    {
+        manifest = null;
+        error = null;
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            error = "找不到目标文件";
+            return false;
+        }
+
+        try
+        {
+            string json;
+            var isZip = filePath.EndsWith(FullExtension, StringComparison.OrdinalIgnoreCase)
+                || filePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+            if (isZip)
+            {
+                using var archive = OpenPackArchive(filePath);
+                var entry = archive.GetEntry("manifest.json");
+                if (entry is null)
+                {
+                    error = "作品包里缺少 manifest.json";
+                    return false;
+                }
+                using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
+                json = reader.ReadToEnd();
+            }
+            else
+            {
+                json = File.ReadAllText(filePath, Encoding.UTF8);
+            }
+
+            manifest = JsonSerializer.Deserialize<WorkPackManifest>(json, JsonOptions);
+            if (manifest is null || manifest.Works.Count == 0)
+            {
+                error = "这不是有效的次元电台作品包（未包含任何作品数据）";
+                return false;
+            }
+
+            return true;
+        }
+        catch (CryptographicException)
+        {
+            error = "该 .drpack 文件已损坏或被篡改，拒绝读取";
+            return false;
+        }
+        catch (JsonException)
+        {
+            error = "该 JSON 文件不是有效的次元电台作品包格式";
+            return false;
+        }
+        catch (InvalidDataException)
+        {
+            error = "该文件已损坏或不是有效的 .drpack 作品包";
+            return false;
+        }
+        catch (Exception ex)
+        {
+            error = $"无法读取该文件：{ex.Message}";
+            return false;
+        }
     }
 
     /// <summary>从粘贴文本（支持整条聊天消息）中提取并解析 DR1 口令。</summary>
@@ -160,8 +311,8 @@ public static partial class WorkPackService
     }
 
     /// <summary>直接合并已解析的口令或内存清单。</summary>
-    public static WorkPackImportResult ImportManifest(LibraryStore store, WorkPackManifest manifest) =>
-        MergeManifest(store, manifest, assetResolver: null);
+    public static WorkPackImportResult ImportManifest(LibraryStore store, WorkPackManifest manifest, bool overwriteConflicts = false) =>
+        MergeManifest(store, manifest, assetResolver: null, overwriteConflicts);
 
     private static string EncodeShareCode(WorkPackManifest manifest)
     {
@@ -193,9 +344,11 @@ public static partial class WorkPackService
     }
 
     /// <summary>导出离线完整包（.drpack）：manifest.json + 本地存在的视频/图片素材打包，导入即落盘可用。</summary>
-    public static int ExportFullPack(LibraryStore store, int workId, string destinationPath)
+    public static int ExportFullPack(LibraryStore store, int workId, string destinationPath, string? author = null, string? version = null)
     {
         var manifest = BuildWorkManifest(store, workId, includeAssets: true, out var assetFiles);
+        if (!string.IsNullOrWhiteSpace(author)) manifest.Author = author.Trim();
+        if (!string.IsNullOrWhiteSpace(version)) manifest.Version = version.Trim();
         return WriteZipPack(manifest, assetFiles, destinationPath);
     }
 
@@ -207,17 +360,122 @@ public static partial class WorkPackService
         Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
         if (File.Exists(destinationPath)) File.Delete(destinationPath);
 
-        using var archive = ZipFile.Open(destinationPath, ZipArchiveMode.Create);
+        byte[] plainZip;
+        using (var zipBuffer = new MemoryStream())
+        {
+            using (var archive = new ZipArchive(zipBuffer, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Optimal);
+                using (var writer = new StreamWriter(manifestEntry.Open()))
+                    writer.Write(JsonSerializer.Serialize(manifest, JsonOptions));
 
-        var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Optimal);
-        using (var writer = new StreamWriter(manifestEntry.Open()))
-            writer.Write(JsonSerializer.Serialize(manifest, JsonOptions));
+                // 视频/图片本身已经压缩过，用 NoCompression 打包速度极快且不吃 CPU。
+                foreach (var (entryName, localPath) in assetFiles)
+                    archive.CreateEntryFromFile(localPath, entryName, CompressionLevel.NoCompression);
+            }
 
-        // 视频/图片本身已经压缩过，用 NoCompression 打包速度极快且不吃 CPU。
-        foreach (var (entryName, localPath) in assetFiles)
-            archive.CreateEntryFromFile(localPath, entryName, CompressionLevel.NoCompression);
+            plainZip = zipBuffer.ToArray();
+        }
+
+        // .drpack 走 AES-256-GCM 加密与完整性认证（防篡改、防随意拆改），.zip 仍保留标准格式。
+        if (destinationPath.EndsWith(FullExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            var nonce = RandomNumberGenerator.GetBytes(PackNonceSize);
+            var tag = new byte[PackTagSize];
+            var cipher = new byte[plainZip.Length];
+            using (var aes = new AesGcm(PackKey, PackTagSize))
+                aes.Encrypt(nonce, plainZip, cipher, tag);
+
+            using var fs = File.Create(destinationPath);
+            fs.Write(PackMagic);
+            fs.WriteByte(PackFormatVersion);
+            fs.Write(nonce);
+            fs.Write(tag);
+            fs.Write(cipher);
+        }
+        else
+        {
+            File.WriteAllBytes(destinationPath, plainZip);
+        }
 
         return assetFiles.Count;
+    }
+
+    /// <summary>打开 .drpack / .zip 归档：自动识别新版 AES-256-GCM 加密容器并向后兼容旧版明文 ZIP。</summary>
+    private static ZipArchive OpenPackArchive(string packagePath)
+    {
+        var header = new byte[PackMagic.Length + 1];
+        using (var probe = File.OpenRead(packagePath))
+        {
+            var read = probe.Read(header, 0, header.Length);
+            if (read < header.Length || !header.AsSpan(0, PackMagic.Length).SequenceEqual(PackMagic))
+                return ZipFile.OpenRead(packagePath);
+        }
+
+        if (header[PackMagic.Length] != PackFormatVersion)
+            throw new InvalidDataException($"不支持的 .drpack 加密格式版本：{header[PackMagic.Length]}");
+
+        var all = File.ReadAllBytes(packagePath);
+        var minLen = PackMagic.Length + 1 + PackNonceSize + PackTagSize;
+        if (all.Length < minLen)
+            throw new InvalidDataException(".drpack 文件内容不完整");
+
+        var offset = PackMagic.Length + 1;
+        var nonce = all.AsSpan(offset, PackNonceSize);
+        offset += PackNonceSize;
+        var tag = all.AsSpan(offset, PackTagSize);
+        offset += PackTagSize;
+        var cipher = all.AsSpan(offset);
+
+        var plain = new byte[cipher.Length];
+        using (var aes = new AesGcm(PackKey, PackTagSize))
+            aes.Decrypt(nonce, cipher, tag, plain);
+
+        return new ZipArchive(new MemoryStream(plain, writable: false), ZipArchiveMode.Read, leaveOpen: false);
+    }
+
+    /// <summary>校验压缩包内素材的扩展名白名单与文件头魔数，拦住伪装成视频的播放列表/脚本/可执行文件。</summary>
+    private static bool IsSafeMediaAsset(ZipArchiveEntry entry, string fileName)
+    {
+        var ext = Path.GetExtension(fileName);
+        if (!AllowedAssetExtensions.Contains(ext))
+        {
+            RadioLog.Warn($"[作品包安全] 跳过不在媒体白名单内的文件：{fileName}");
+            return false;
+        }
+
+        Span<byte> head = stackalloc byte[16];
+        int read;
+        using (var stream = entry.Open())
+            read = stream.Read(head);
+
+        if (read < 4) return false;
+
+        var ok = ext.ToLowerInvariant() switch
+        {
+            // ISO BMFF (MP4 / MOV): offset 4 == "ftyp"
+            ".mp4" or ".mov" => read >= 8 && head[4] == (byte)'f' && head[5] == (byte)'t' && head[6] == (byte)'y' && head[7] == (byte)'p',
+            // EBML (MKV / WebM): 1A 45 DF A3
+            ".mkv" or ".webm" => head[0] == 0x1A && head[1] == 0x45 && head[2] == 0xDF && head[3] == 0xA3,
+            // RIFF (AVI / WebP): "RIFF"
+            ".avi" or ".webp" => head[0] == (byte)'R' && head[1] == (byte)'I' && head[2] == (byte)'F' && head[3] == (byte)'F',
+            // ASF (WMV): 30 26 B2 75
+            ".wmv" => head[0] == 0x30 && head[1] == 0x26 && head[2] == 0xB2 && head[3] == 0x75,
+            // JPEG: FF D8 FF
+            ".jpg" or ".jpeg" => head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF,
+            // PNG: 89 50 4E 47
+            ".png" => head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4E && head[3] == 0x47,
+            // GIF: "GIF8"
+            ".gif" => head[0] == (byte)'G' && head[1] == (byte)'I' && head[2] == (byte)'F' && head[3] == (byte)'8',
+            // BMP: "BM"
+            ".bmp" => head[0] == (byte)'B' && head[1] == (byte)'M',
+            _ => false
+        };
+
+        if (!ok)
+            RadioLog.Warn($"[作品包安全] 文件头魔数与扩展名不符，已拒绝落盘：{fileName}");
+
+        return ok;
     }
 
     private static WorkPackManifest BuildSceneManifest(
@@ -290,8 +548,12 @@ public static partial class WorkPackService
         };
     }
 
-    /// <summary>导入轻量 JSON 包、经典曲库包或离线完整 .drpack 包（增量合并，不覆盖用户现有手动设定）。</summary>
-    public static WorkPackImportResult ImportPack(LibraryStore store, string packagePath, string videoDirectory)
+    /// <summary>导入轻量 JSON 包、经典曲库包或离线完整 .drpack 包（默认不冲突合并；overwriteConflicts=true 时覆盖冲突同名场景）。</summary>
+    public static WorkPackImportResult ImportPack(
+        LibraryStore store,
+        string packagePath,
+        string videoDirectory,
+        bool overwriteConflicts = false)
     {
         if (!File.Exists(packagePath))
             throw new FileNotFoundException("找不到指定的作品包文件", packagePath);
@@ -301,13 +563,13 @@ public static partial class WorkPackService
         {
             var manifest = JsonSerializer.Deserialize<WorkPackManifest>(File.ReadAllText(packagePath), JsonOptions)
                 ?? throw new InvalidDataException("作品包 JSON 格式无效");
-            return MergeManifest(store, manifest, assetResolver: null);
+            return MergeManifest(store, manifest, assetResolver: null, overwriteConflicts);
         }
 
         if (string.Equals(ext, FullExtension, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(ext, ".zip", StringComparison.OrdinalIgnoreCase))
         {
-            using var archive = ZipFile.OpenRead(packagePath);
+            using var archive = OpenPackArchive(packagePath);
             var manifestEntry = archive.GetEntry("manifest.json")
                 ?? throw new InvalidDataException("压缩包内缺少 manifest.json");
 
@@ -326,7 +588,7 @@ public static partial class WorkPackService
                 if (entry is null) return null;
 
                 var fileName = Path.GetFileName(normalized);
-                if (string.IsNullOrWhiteSpace(fileName)) return null;
+                if (string.IsNullOrWhiteSpace(fileName) || !IsSafeMediaAsset(entry, fileName)) return null;
 
                 var targetPath = Path.Combine(videoDirectory, fileName);
                 if (!File.Exists(targetPath))
@@ -334,11 +596,28 @@ public static partial class WorkPackService
                     entry.ExtractToFile(targetPath, overwrite: false);
                     extractedCount++;
                 }
+                else if (overwriteConflicts)
+                {
+                    try
+                    {
+                        entry.ExtractToFile(targetPath, overwrite: true);
+                        extractedCount++;
+                    }
+                    catch (IOException)
+                    {
+                        // 旧文件正被壁纸占用时另存新文件名，避免覆盖失败。
+                        var stem = Path.GetFileNameWithoutExtension(fileName);
+                        var fileExt = Path.GetExtension(fileName);
+                        targetPath = Path.Combine(videoDirectory, $"{stem}-{DateTimeOffset.Now:HHmmss}{fileExt}");
+                        entry.ExtractToFile(targetPath, overwrite: true);
+                        extractedCount++;
+                    }
+                }
 
                 return targetPath;
             }
 
-            var merged = MergeManifest(store, manifest, ResolveAsset);
+            var merged = MergeManifest(store, manifest, ResolveAsset, overwriteConflicts);
             return merged with { AssetsExtracted = extractedCount };
         }
 
@@ -430,13 +709,16 @@ public static partial class WorkPackService
     private static WorkPackImportResult MergeManifest(
         LibraryStore store,
         WorkPackManifest manifest,
-        Func<string, string?>? assetResolver)
+        Func<string, string?>? assetResolver,
+        bool overwriteConflicts = false)
     {
         var worksAdded = 0;
         var worksMerged = 0;
         var tracksAdded = 0;
         var scenesAdded = 0;
+        var scenesOverwritten = 0;
         var addedWorkIds = new List<int>();
+        var pendingDownloads = new List<PendingSceneDownload>();
 
         var existingWorks = store.GetWorks().ToList();
 
@@ -525,6 +807,7 @@ public static partial class WorkPackService
                     string.Equals(s.Name, packScene.Name.Trim(), StringComparison.OrdinalIgnoreCase));
 
                 int sceneId;
+                var effectivePath = resourcePath;
                 if (matchedScene is null)
                 {
                     var isDefault = packScene.IsDefault && !hasDefaultScene;
@@ -535,9 +818,26 @@ public static partial class WorkPackService
                 else
                 {
                     sceneId = matchedScene.Id;
-                    // 若已有场景没有本地文件、而导入包带来了落盘文件，则补填路径。
-                    if (string.IsNullOrWhiteSpace(matchedScene.ResourcePath) && !string.IsNullOrWhiteSpace(resourcePath))
+                    effectivePath = matchedScene.ResourcePath;
+                    // 若已有场景没有本地文件（或旧文件已被删除），或用户明确选择覆盖冲突场景，则更新素材路径。
+                    var missingLocal = string.IsNullOrWhiteSpace(matchedScene.ResourcePath) || !File.Exists(matchedScene.ResourcePath);
+                    if ((missingLocal || overwriteConflicts) && !string.IsNullOrWhiteSpace(resourcePath))
+                    {
                         store.UpdateScene(matchedScene with { ResourcePath = resourcePath, ResourceType = type });
+                        effectivePath = resourcePath;
+                        if (!missingLocal && overwriteConflicts) scenesOverwritten++;
+                    }
+                    else if (missingLocal || overwriteConflicts)
+                    {
+                        effectivePath = string.Empty;
+                    }
+                }
+
+                // 口令 / 轻量包带了视频源引用但本地尚无文件，记录待下载列表交给应用层通过视频源插件自动拉取。
+                if (string.IsNullOrWhiteSpace(effectivePath) && !string.IsNullOrWhiteSpace(packScene.SourceRef))
+                {
+                    pendingDownloads.Add(new PendingSceneDownload(
+                        sceneId, packScene.Name.Trim(), packScene.SourceRef.Trim(), packScene.OffsetSeconds));
                 }
 
                 if (packScene.BoundTrackTitles.Count > 0)
@@ -565,7 +865,7 @@ public static partial class WorkPackService
             }
         }
 
-        return new WorkPackImportResult(worksAdded, worksMerged, tracksAdded, scenesAdded, 0, addedWorkIds);
+        return new WorkPackImportResult(worksAdded, worksMerged, tracksAdded, scenesAdded, 0, addedWorkIds, pendingDownloads, scenesOverwritten);
     }
 
     private static string InstalledPackRecordPath(string packId) =>

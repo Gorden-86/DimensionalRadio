@@ -222,7 +222,8 @@ public sealed class LyricsPlugin : ILyricsPlugin, IOpenSourcePlugin, ILegalNotic
             ? Math.Round(seconds, 1).ToString("0.0", CultureInfo.InvariantCulture)
             : "-";
 
-        return string.Join('\u0001', title, artist, duration, string.Join(',', sources),
+        var neteaseId = request.NetEaseSongId?.Trim() ?? string.Empty;
+        return string.Join('\u0001', title, artist, duration, neteaseId, string.Join(',', sources),
             $"{(options.FilterInfoLines ? 1 : 0)}{(options.HideFurigana ? 1 : 0)}{(options.ToSimplified ? 1 : 0)}{(options.HidePlaceholders ? 1 : 0)}");
     }
 

@@ -70,6 +70,7 @@ public sealed class MpvPreviewPlayer : IDisposable
             // 网络流要自己带请求头，不然 B 站 CDN 直接给 403。
             interop.SetOption("referrer", Referer);
             interop.SetOption("user-agent", BrowserUa);
+            interop.SetOption("load-scripts", "no");
             interop.SetOption("ytdl", "no");
 
             // B 站偶尔有连上不动的 CDN 节点，默认等 60 秒太久，关窗口也拽不回来。
@@ -79,7 +80,7 @@ public sealed class MpvPreviewPlayer : IDisposable
             interop.SetOption("vo", "gpu");
             interop.SetOption("gpu-context", "d3d11");
             interop.SetOption("gpu-api", "d3d11");
-            interop.SetOption("hwdec", _quality.EnableVsr || _quality.EnableRtxHdr ? "d3d11va" : "auto-safe");
+            interop.SetOption("hwdec", _quality.EnableVsr || _quality.EnableIntelVsr || _quality.EnableRtxHdr ? "d3d11va" : "auto-safe");
             interop.SetOption("d3d11-flip", "yes");
 
             MpvWallpaperProvider.ApplyQualityOptions(interop, _quality, "预览");

@@ -45,6 +45,77 @@ public partial class ConfirmWindow : Window
         window.ShowDialog();
     }
 
+    /// <summary>轻量单行输入弹窗（如导出 .drpack 时选填作者署名），点确认返回 true。</summary>
+    public static bool TryPrompt(
+        Window? owner,
+        string title,
+        string message,
+        string initialValue,
+        out string value,
+        string confirmText = "继续")
+    {
+        var window = new ConfirmWindow(title, message, confirmText, showCancel: true);
+        if (window.TryFindResource("PrimaryButton") is Style primary) window.ConfirmButton.Style = primary;
+        window.InputBox.Visibility = Visibility.Visible;
+        window.InputBox.Text = initialValue;
+        window.Loaded += (_, _) =>
+        {
+            window.InputBox.Focus();
+            window.InputBox.SelectAll();
+        };
+
+        if (owner is not null) window.Owner = owner;
+        else window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        if (window.ShowDialog() == true)
+        {
+            value = window.InputBox.Text.Trim();
+            return true;
+        }
+
+        value = initialValue;
+        return false;
+    }
+
+    /// <summary>导出 .drpack 时的作者 + 版本双栏轻量输入弹窗。</summary>
+    public static bool TryPromptPackMeta(
+        Window? owner,
+        string initialAuthor,
+        string initialVersion,
+        out string author,
+        out string version)
+    {
+        var window = new ConfirmWindow("作品包信息", "打包作者署名（留空则匿名，导入预览时展示）：", "选择保存位置", showCancel: true);
+        if (window.TryFindResource("PrimaryButton") is Style primary) window.ConfirmButton.Style = primary;
+
+        window.InputBox.Visibility = Visibility.Visible;
+        window.InputBox.Text = initialAuthor;
+
+        window.SecondaryInputLabel.Text = "作品包版本号（如 1.0，可留空）：";
+        window.SecondaryInputBox.Text = initialVersion;
+        window.SecondaryInputPanel.Visibility = Visibility.Visible;
+
+        window.Loaded += (_, _) =>
+        {
+            window.InputBox.Focus();
+            window.InputBox.SelectAll();
+        };
+
+        if (owner is not null) window.Owner = owner;
+        else window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        if (window.ShowDialog() == true)
+        {
+            author = window.InputBox.Text.Trim();
+            version = window.SecondaryInputBox.Text.Trim();
+            return true;
+        }
+
+        author = initialAuthor;
+        version = initialVersion;
+        return false;
+    }
+
     private void CancelClicked(object sender, RoutedEventArgs e) => Close();
 
     private void ConfirmClicked(object sender, RoutedEventArgs e)

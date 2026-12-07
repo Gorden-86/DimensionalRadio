@@ -18,7 +18,10 @@ namespace DimensionalRadio.Core.Media;
 public sealed class SmtcMediaMonitor : IDisposable
 {
     private readonly MediaManager _manager = new();
-    private readonly Dictionary<string, byte[]?> _artworkCache = new(StringComparer.Ordinal);
+    private readonly object _artworkLock = new();
+    private byte[]? _lastArtworkBytes;
+    private string _lastTrackKey = string.Empty;
+    private CancellationTokenSource? _staleArtworkProbeCts;
     private bool _started;
     private bool _disposed;
 
@@ -238,12 +241,24 @@ public sealed class SmtcMediaMonitor : IDisposable
         IRandomAccessStreamReference? thumbnail,
         CancellationToken cancellationToken)
     {
-        if (thumbnail is null) return null;
-
-        // 同一首歌会反复收到状态事件，封面读一次就够。只缓存非空字节，避免播放器封面晚到时把空图锁死。
         var key = $"{sourceId}\u0001{title}\u0001{artist}";
-        if (_artworkCache.TryGetValue(key, out var cached) && cached is { Length: > 0 }) return cached;
 
+        if (thumbnail is null)
+        {
+            lock (_artworkLock)
+            {
+                if (!string.Equals(key, _lastTrackKey, StringComparison.Ordinal))
+                {
+                    _lastTrackKey = key;
+                    _lastArtworkBytes = null;
+                    CancelStaleArtworkProbeLocked();
+                }
+            }
+            return null;
+        }
+
+        // 每次事件都实时读 SMTC Thumbnail，绝不按歌名把首次读到的旧图锁死进缓存：
+        // 网易云等播放器切歌瞬间会先改歌名再异步下载新封面，首次事件里的 Thumbnail 往往仍是上一首的封面。
         for (var attempt = 0; attempt < 3; attempt++)
         {
             try
@@ -256,12 +271,10 @@ public sealed class SmtcMediaMonitor : IDisposable
                 var bytes = buffer.ToArray();
                 if (LooksLikeCompleteImage(bytes))
                 {
-                    if (_artworkCache.Count > 16) _artworkCache.Clear();
-                    _artworkCache[key] = bytes;
-                    return bytes;
+                    return CommitArtworkBytes(key, bytes);
                 }
 
-                // 播放器刚切歌时封面可能还在落盘，半截流不能进缓存，稍等重读。
+                // 播放器刚切歌时封面可能还在落盘，半截流不采用，稍等重读。
                 if (attempt < 2)
                 {
                     await Task.Delay(attempt == 0 ? 180 : 320, cancellationToken);
@@ -283,6 +296,72 @@ public sealed class SmtcMediaMonitor : IDisposable
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// 对比新读到的封面字节与上一张封面：
+    /// - 字节完全一致时复用旧引用（下游 ReferenceEquals 跳过重复解码）；若刚好换了新歌却仍读到上一首的图，
+    ///   安排两次轻量延迟复探，防止播放器原地替换封面但不补发 MediaPropertiesChanged 事件；
+    /// - 字节变化时立刻更新引用并取消复探。
+    /// </summary>
+    private byte[] CommitArtworkBytes(string key, byte[] bytes)
+    {
+        lock (_artworkLock)
+        {
+            var trackChanged = !string.Equals(key, _lastTrackKey, StringComparison.Ordinal);
+            var sameAsLast = _lastArtworkBytes is { Length: > 0 } prev && bytes.AsSpan().SequenceEqual(prev);
+
+            if (sameAsLast)
+            {
+                if (trackChanged)
+                {
+                    _lastTrackKey = key;
+                    ScheduleStaleArtworkProbeLocked(key);
+                }
+                return _lastArtworkBytes!;
+            }
+
+            _lastTrackKey = key;
+            _lastArtworkBytes = bytes;
+            CancelStaleArtworkProbeLocked();
+            return bytes;
+        }
+    }
+
+    private void ScheduleStaleArtworkProbeLocked(string trackKey)
+    {
+        CancelStaleArtworkProbeLocked();
+        var cts = new CancellationTokenSource();
+        _staleArtworkProbeCts = cts;
+        var token = cts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                int[] delaysMs = [450, 900];
+                foreach (var delay in delaysMs)
+                {
+                    await Task.Delay(delay, token);
+                    lock (_artworkLock)
+                    {
+                        if (token.IsCancellationRequested || !string.Equals(_lastTrackKey, trackKey, StringComparison.Ordinal))
+                            return;
+                    }
+                    Raise();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, token);
+    }
+
+    private void CancelStaleArtworkProbeLocked()
+    {
+        _staleArtworkProbeCts?.Cancel();
+        _staleArtworkProbeCts?.Dispose();
+        _staleArtworkProbeCts = null;
     }
 
     /// <summary>
@@ -369,6 +448,10 @@ public sealed class SmtcMediaMonitor : IDisposable
             _started = false;
         }
 
-        _artworkCache.Clear();
+        lock (_artworkLock)
+        {
+            CancelStaleArtworkProbeLocked();
+            _lastArtworkBytes = null;
+        }
     }
 }

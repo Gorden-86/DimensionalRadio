@@ -50,7 +50,8 @@ public sealed class NetEasePlaybackSupplement : IPlaybackSupplement, IDisposable
             // 元数据已经过 GetPlayerInfo 的曲目校验（标题对得上 SMTC），可以放心当干净值用。
             // 空字符串当没有：playingList 里偶尔有缺名字的条目。
             return new TrackProgress(player.Schedule, player.Duration, !player.Pause,
-                NullIfEmpty(player.Title), NullIfEmpty(player.Artists), NullIfEmpty(player.Album));
+                NullIfEmpty(player.Title), NullIfEmpty(player.Artists), NullIfEmpty(player.Album),
+                NullIfEmpty(player.Identity), NullIfEmpty(player.Cover));
         }
         catch (Exception exception)
         {

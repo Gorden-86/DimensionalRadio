@@ -11,6 +11,7 @@ using DimensionalRadio.Core;
 using DimensionalRadio.Core.Models;
 using DimensionalRadio.Core.Storage;
 using DimensionalRadio.Core.Wallpaper;
+using DimensionalRadio.Plugins;
 using Microsoft.Win32;
 
 namespace DimensionalRadio.App.ViewModels;
@@ -854,6 +855,47 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
     /// <summary>剪贴板自动识别到 DR1 口令时，直接弹出精简确认窗。</summary>
     public Task OpenDetectedShareCodeAsync(string shareCode) => RunImportDialogAsync(shareCode);
 
+    /// <summary>主窗口拖入 .drpack 或 .json 文件时，先弹出预览确认窗再决定是否导入。</summary>
+    public async Task ImportDroppedPackFileAsync(string path)
+    {
+        var window = new ImportWorkPackWindow(detectedPackFilePath: path);
+        if (Application.Current.MainWindow is { } owner) window.Owner = owner;
+
+        if (window.ShowDialog() != true || string.IsNullOrWhiteSpace(window.SelectedFilePath)) return;
+        await ImportPackFileAsync(window.SelectedFilePath, Path.GetFileName(window.SelectedFilePath), window.OverwriteConflicts);
+    }
+
+    /// <summary>在场景库页拖入视频/图片/网页文件时，直接绑定到当前选中场景或为当前作品新建场景。</summary>
+    public void AssignDroppedMedia(string path, SceneResourceType type)
+    {
+        if (SelectedWork is null) return;
+
+        // 切回「场景」子页让用户立刻看到预览卡变化。
+        ShowScenesTab = true;
+
+        if (SelectedScene is not null)
+        {
+            EditScenePath = path;
+            EditSceneType = type;
+            HasResource = true;
+            if (TrySaveCurrentScene(showSavedToast: false))
+            {
+                RefreshCurrentWorkWallpaperFlag();
+                if (SelectedScene is not null) LoadScenePreview(SelectedScene, forceRefreshThumb: true);
+                ShowFeedback($"已设为场景「{SelectedScene?.Name}」素材");
+            }
+            return;
+        }
+
+        var sceneName = Path.GetFileNameWithoutExtension(path);
+        if (string.IsNullOrWhiteSpace(sceneName)) sceneName = "新场景";
+        var isDefault = Scenes.Count == 0;
+        var newId = _runtime.Library.CreateScene(SelectedWork.Work.Id, sceneName, path, type, isDefault);
+        ReloadScenes(newId);
+        RefreshCurrentWorkWallpaperFlag();
+        ShowFeedback($"已为「{SelectedWork.Work.Name}」新建场景「{sceneName}」");
+    }
+
     private async Task RunImportDialogAsync(string? detectedShareCode)
     {
         var window = new ImportWorkPackWindow(detectedShareCode);
@@ -865,10 +907,14 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         {
             try
             {
-                var result = await Task.Run(() => WorkPackService.ImportManifest(_runtime.Library, manifest));
+                var overwrite = window.OverwriteConflicts;
+                var result = await Task.Run(() => WorkPackService.ImportManifest(_runtime.Library, manifest, overwrite));
                 Refresh();
                 _ = _runtime.RefreshAsync();
-                ShowImportSummary(result, manifest);
+                ShowImportSummary(result);
+
+                if (result.PendingDownloads is { Count: > 0 } pending)
+                    _ = DownloadPendingScenesAsync(pending);
             }
             catch (Exception ex)
             {
@@ -879,19 +925,24 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         }
 
         if (!string.IsNullOrWhiteSpace(window.SelectedFilePath))
-            await ImportPackFileAsync(window.SelectedFilePath, Path.GetFileName(window.SelectedFilePath));
+            await ImportPackFileAsync(window.SelectedFilePath, Path.GetFileName(window.SelectedFilePath), window.OverwriteConflicts);
     }
 
-    private async Task ImportPackFileAsync(string path, string label)
+    private async Task ImportPackFileAsync(string path, string label, bool overwriteConflicts = false)
     {
         try
         {
             ShowFeedback($"正在导入 {label}…");
             var videoDir = _runtime.Settings.VideoDirectory;
-            var result = await Task.Run(() => WorkPackService.ImportPack(_runtime.Library, path, videoDir));
+            var result = await Task.Run(() => WorkPackService.ImportPack(_runtime.Library, path, videoDir, overwriteConflicts));
             Refresh();
+            if (result.ScenesOverwritten > 0 && SelectedScene is not null)
+                LoadScenePreview(SelectedScene, forceRefreshThumb: true);
             _ = _runtime.RefreshAsync();
-            ShowImportSummary(result, manifest: null);
+            ShowImportSummary(result);
+
+            if (result.PendingDownloads is { Count: > 0 } pending)
+                _ = DownloadPendingScenesAsync(pending);
         }
         catch (Exception ex)
         {
@@ -900,26 +951,144 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         }
     }
 
-    private void ShowImportSummary(WorkPackImportResult result, WorkPackManifest? manifest)
+    /// <summary>口令或轻量包导入后，自动通过已安装的视频源插件下载对应视频并回填到场景。</summary>
+    private async Task DownloadPendingScenesAsync(IReadOnlyList<PendingSceneDownload> pending)
+    {
+        var plugins = _host.Loaded.OfType<IVideoPanelPlugin>().ToArray();
+        var videoDir = _runtime.Settings.VideoDirectory;
+        Directory.CreateDirectory(videoDir);
+
+        var downloadedCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var succeeded = 0;
+        var failed = 0;
+        var noPluginCount = 0;
+
+        for (var i = 0; i < pending.Count; i++)
+        {
+            var item = pending[i];
+            try
+            {
+                // 1. 本轮已下载或本地视频目录已存在同视频源编号的文件，直接复用无需重下。
+                if (!downloadedCache.TryGetValue(item.SourceRef, out var localPath))
+                {
+                    localPath = FindExistingVideoByRef(videoDir, item.SourceRef);
+                }
+
+                if (string.IsNullOrWhiteSpace(localPath))
+                {
+                    if (plugins.Length == 0)
+                    {
+                        noPluginCount++;
+                        continue;
+                    }
+
+                    ShowFeedback($"正在下载视频（{i + 1}/{pending.Count}）：{item.SceneName}…");
+                    localPath = await TryDownloadByRefAsync(plugins, item.SourceRef, videoDir);
+                }
+
+                if (string.IsNullOrWhiteSpace(localPath) || !File.Exists(localPath))
+                {
+                    failed++;
+                    continue;
+                }
+
+                downloadedCache[item.SourceRef] = localPath;
+
+                var scene = _runtime.Library.GetScene(item.SceneId);
+                if (scene is not null && string.IsNullOrWhiteSpace(scene.ResourcePath))
+                {
+                    _runtime.Library.UpdateScene(scene with { ResourcePath = localPath, ResourceType = SceneResourceType.Video });
+                }
+
+                if (item.OffsetSeconds is { } offsetSec)
+                {
+                    _runtime.Library.SaveWallpaperOffset(new WallpaperOffset(
+                        item.SourceRef, item.SourceRef, localPath, offsetSec, DateTimeOffset.Now));
+                }
+
+                succeeded++;
+                Refresh();
+                _ = _runtime.RefreshAsync();
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                RadioLog.Warn($"[口令导入] 自动下载视频失败（{item.SourceRef} / {item.SceneName}）", ex);
+            }
+        }
+
+        if (noPluginCount > 0 && succeeded == 0)
+            ShowFeedback($"已导入场景，安装视频源插件后可自动下载视频（待下载 {noPluginCount} 个）");
+        else if (failed == 0 && succeeded > 0)
+            ShowFeedback($"场景视频已就绪（共 {succeeded} 个）");
+        else if (succeeded > 0 || failed > 0)
+            ShowFeedback($"视频下载完成：成功 {succeeded} 个，失败 {failed} 个");
+    }
+
+    private static string? FindExistingVideoByRef(string videoDir, string sourceRef)
+    {
+        if (!Directory.Exists(videoDir)) return null;
+        try
+        {
+            return Directory.EnumerateFiles(videoDir, $"{sourceRef}*")
+                .FirstOrDefault(path =>
+                {
+                    var ext = Path.GetExtension(path);
+                    return ext.Equals(".mp4", StringComparison.OrdinalIgnoreCase)
+                        || ext.Equals(".mkv", StringComparison.OrdinalIgnoreCase)
+                        || ext.Equals(".webm", StringComparison.OrdinalIgnoreCase)
+                        || ext.Equals(".mov", StringComparison.OrdinalIgnoreCase);
+                });
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static async Task<string?> TryDownloadByRefAsync(
+        IVideoPanelPlugin[] plugins,
+        string sourceRef,
+        string targetDirectory)
+    {
+        foreach (var plugin in plugins)
+        {
+            try
+            {
+                var results = await plugin.SearchAsync(sourceRef);
+                var matched = results.FirstOrDefault(v =>
+                    string.Equals(v.Id, sourceRef, StringComparison.OrdinalIgnoreCase));
+                if (matched is null) continue;
+
+                var parts = await plugin.GetPartsAsync(matched);
+                if (parts.Count == 0) continue;
+
+                var downloaded = await plugin.DownloadPartAsync(matched, parts[0], targetDirectory);
+                if (!string.IsNullOrWhiteSpace(downloaded.Path) && File.Exists(downloaded.Path))
+                    return downloaded.Path;
+            }
+            catch (Exception ex)
+            {
+                RadioLog.Warn($"[口令导入] 通过插件 {plugin.Name} 下载 {sourceRef} 失败", ex);
+            }
+        }
+        return null;
+    }
+
+    private void ShowImportSummary(WorkPackImportResult result)
     {
         var parts = new List<string>();
         if (result.WorksAdded > 0) parts.Add($"新增 {result.WorksAdded} 部作品");
         if (result.WorksMerged > 0) parts.Add($"合并 {result.WorksMerged} 部");
         if (result.TracksAdded > 0) parts.Add($"新增 {result.TracksAdded} 首歌");
         if (result.ScenesAdded > 0) parts.Add($"新增 {result.ScenesAdded} 个场景");
+        if (result.ScenesOverwritten > 0) parts.Add($"覆盖 {result.ScenesOverwritten} 个场景");
         if (result.AssetsExtracted > 0) parts.Add($"落盘 {result.AssetsExtracted} 个素材");
 
-        var bvRefs = manifest?.Works
-            .SelectMany(w => w.Scenes)
-            .Select(s => s.SourceRef)
-            .Where(r => !string.IsNullOrWhiteSpace(r))
-            .Distinct()
-            .ToArray() ?? [];
-
-        if (bvRefs.Length > 0)
-            parts.Add($"含 B 站源 {string.Join("/", bvRefs)}");
-
-        ShowFeedback(parts.Count > 0 ? $"导入完成：{string.Join("，", parts)}" : "已是最新，无需重复导入");
+        if (parts.Count > 0)
+            ShowFeedback($"导入完成：{string.Join("，", parts)}");
+        else if (result.PendingDownloads is not { Count: > 0 })
+            ShowFeedback("已是最新，无需重复导入");
     }
 
     [RelayCommand]
@@ -947,6 +1116,8 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         if (SelectedScene is null) return;
 
         var sceneId = SelectedScene.Id;
+        if (!TryPromptPackMeta(out var author, out var version)) return;
+
         var safeName = SanitizeFileName($"{SelectedWork?.Work.Name ?? "scene"}-{SelectedScene.Name}");
         var dialog = new SaveFileDialog
         {
@@ -960,7 +1131,7 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         try
         {
             ShowFeedback("正在打包单场景离线包…");
-            var assetCount = await Task.Run(() => WorkPackService.ExportSceneFullPack(_runtime.Library, sceneId, dialog.FileName));
+            var assetCount = await Task.Run(() => WorkPackService.ExportSceneFullPack(_runtime.Library, sceneId, dialog.FileName, author, version));
             ShowFeedback($"已导出场景包（含 {assetCount} 个本地素材）");
         }
         catch (Exception ex)
@@ -968,6 +1139,29 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
             RadioLog.Warn("导出单场景离线包失败", ex);
             ShowFeedback($"打包失败：{ex.Message}");
         }
+    }
+
+    private bool TryPromptPackMeta(out string author, out string version)
+    {
+        var initial = _runtime.Settings.PackAuthor;
+        if (!ConfirmWindow.TryPromptPackMeta(
+            Application.Current.MainWindow,
+            initial,
+            "1.0",
+            out author,
+            out version))
+        {
+            return false;
+        }
+
+        if (!string.Equals(author, initial, StringComparison.Ordinal))
+        {
+            var updated = _runtime.Settings.Clone();
+            updated.PackAuthor = author;
+            _runtime.UpdateSettings(updated);
+        }
+
+        return true;
     }
 
     [RelayCommand]
@@ -995,6 +1189,8 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         if (SelectedWork is null) return;
 
         var workId = SelectedWork.Work.Id;
+        if (!TryPromptPackMeta(out var author, out var version)) return;
+
         var safeName = SanitizeFileName(SelectedWork.Work.Name);
         var dialog = new SaveFileDialog
         {
@@ -1008,7 +1204,7 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         try
         {
             ShowFeedback("正在打包离线完整包…");
-            var assetCount = await Task.Run(() => WorkPackService.ExportFullPack(_runtime.Library, workId, dialog.FileName));
+            var assetCount = await Task.Run(() => WorkPackService.ExportFullPack(_runtime.Library, workId, dialog.FileName, author, version));
             ShowFeedback($"已导出作品包（含 {assetCount} 个本地素材）");
         }
         catch (Exception ex)

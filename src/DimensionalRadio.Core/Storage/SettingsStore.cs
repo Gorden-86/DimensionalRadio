@@ -63,6 +63,9 @@ public sealed class RadioSettings
     /// </summary>
     public bool UsePlaybackSupplement { get; set; } = true;
 
+    /// <summary>封面画质增强：当网易云等播放器经由 SMTC 给出的缩略图偏糊时，自动从内存元数据 URL 拉取高清封面。</summary>
+    public bool EnhanceCoverArtwork { get; set; } = true;
+
     /// <summary>预览播放器的音量，0-100。下次打开选片窗口沿用。</summary>
     public double PreviewVolume { get; set; } = 70;
 
@@ -157,6 +160,9 @@ public sealed class RadioSettings
 
     /// <summary>本地随机生成的统一匿名标识，用于去重统计独立用户，不绑定硬件或账号。</summary>
     public string AnonymousClientId { get; set; } = string.Empty;
+
+    /// <summary>导出作品包（.drpack）时的默认作者署名，留空表示匿名。</summary>
+    public string PackAuthor { get; set; } = string.Empty;
 
     /// <summary>用户选择「忽略此版本」的主程序版本号，启动自动检测时跳过该版本。</summary>
     public string IgnoredUpdateVersion { get; set; } = string.Empty;

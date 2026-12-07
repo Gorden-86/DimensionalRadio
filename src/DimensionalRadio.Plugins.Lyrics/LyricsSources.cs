@@ -63,16 +63,31 @@ internal static class LyricsSources
             _ => FindLrclibAsync(request, options, token)
         };
 
-    /// <summary>网易云：取词接口同时给出行级 LRC 和逐字 YRC，有逐字就优先用逐字。</summary>
+    /// <summary>网易云：内存已有真实 songId 时直拉歌词接口跳过搜索，否则按歌名搜索匹配；有逐字 YRC 优先逐字。</summary>
     private static async Task<SourceHit> FindNeteaseAsync(LyricRequest request, CleaningOptions options,
         CancellationToken token)
     {
-        var candidates = await SearchAsync(Searchers.Netease, request, token);
-        var (best, score) = LyricsMatcher.PickBest(request, candidates);
+        string id;
+        int score;
 
-        if (best is not NeteaseSearchResult { Id: var id } || string.IsNullOrEmpty(id))
+        if (!string.IsNullOrWhiteSpace(request.NetEaseSongId))
         {
-            return new SourceHit(Source.Netease, null, score);
+            id = request.NetEaseSongId.Trim();
+            score = 1000;
+            Log?.Invoke($"网易云源：命中内存 songId={id}，直接拉取歌词");
+        }
+        else
+        {
+            var candidates = await SearchAsync(Searchers.Netease, request, token);
+            var (best, matchScore) = LyricsMatcher.PickBest(request, candidates);
+
+            if (best is not NeteaseSearchResult { Id: var matchedId } || string.IsNullOrEmpty(matchedId))
+            {
+                return new SourceHit(Source.Netease, null, matchScore);
+            }
+
+            id = matchedId;
+            score = matchScore;
         }
 
         var lyric = await new NeteaseApi().GetLyric(id);

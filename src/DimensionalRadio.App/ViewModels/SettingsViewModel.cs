@@ -200,6 +200,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     [ObservableProperty] private int _cooldown = 20;
     [ObservableProperty] private bool _monitorOnStartup = true;
     [ObservableProperty] private bool _usePlaybackSupplement = true;
+    [ObservableProperty] private bool _enhanceCoverArtwork = true;
     [ObservableProperty] private PluginMirror _mirror = PluginMirror.GitHub;
 
     /// <summary>接在这台机器上的显示器，0 是主屏。插拔显示器后 Refresh 会重建。</summary>
@@ -874,6 +875,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
         settings.CooldownSeconds = Cooldown;
         settings.MonitorOnStartup = MonitorOnStartup;
         settings.UsePlaybackSupplement = UsePlaybackSupplement;
+        settings.EnhanceCoverArtwork = EnhanceCoverArtwork;
         settings.PluginMirror = Mirror;
         settings.ColorScheme = ColorScheme;
         settings.FollowCoverAccent = FollowCoverAccent;
@@ -943,6 +945,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
         Cooldown = settings.CooldownSeconds;
         MonitorOnStartup = settings.MonitorOnStartup;
         UsePlaybackSupplement = settings.UsePlaybackSupplement;
+        EnhanceCoverArtwork = settings.EnhanceCoverArtwork;
         Mirror = settings.PluginMirror;
         ColorScheme = settings.ColorScheme;
         FollowCoverAccent = settings.FollowCoverAccent;
@@ -1293,6 +1296,7 @@ private void OnToastMonitorToggled()
     partial void OnCooldownChanged(int value) => ScheduleSave();
     partial void OnMonitorOnStartupChanged(bool value) => ScheduleSave();
     partial void OnUsePlaybackSupplementChanged(bool value) => ScheduleSave();
+    partial void OnEnhanceCoverArtworkChanged(bool value) => ScheduleSave();
     partial void OnMirrorChanged(PluginMirror value) => ScheduleSave();
 
     partial void OnColorSchemeChanged(string value)

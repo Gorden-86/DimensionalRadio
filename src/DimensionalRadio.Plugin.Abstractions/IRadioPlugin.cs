@@ -410,7 +410,14 @@ public interface ILyricsImporter : IRadioPlugin
 /// </summary>
 public sealed record LyricRequest(string Title, string Artist, string Album, double? DurationSeconds,
     string? PlaybackSourceId = null, string? CanonicalTitle = null, string? CanonicalArtist = null,
-    string? CanonicalAlbum = null, string? AppleSongId = null);
+    string? CanonicalAlbum = null, string? AppleSongId = null)
+{
+    /// <summary>
+    /// 网易云客户端内存里精确读到的歌曲 ID（网易云播放时才有）。
+    /// 网易云歌词源拿它直拉歌词 API，跳过按名字搜索；独立 init 属性保持旧插件二进制兼容。
+    /// </summary>
+    public string? NetEaseSongId { get; init; }
+}
 
 /// <summary>逐字的一片：起止秒数和这几个字。</summary>
 public readonly record struct LyricWord(double Start, double End, string Text);

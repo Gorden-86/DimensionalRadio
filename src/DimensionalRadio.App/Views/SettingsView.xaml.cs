@@ -16,7 +16,7 @@ public partial class SettingsView : UserControl
     private static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
     private static readonly string[] StorageTips =
     [
-        "视频源下载 720P 并开启 RTX VSR 或 NIS 锐化，体积减半同时保持清晰观感。",
+        "视频源下载 720P 并开启视频超分（RTX / Intel VSR）或 NIS 锐化，配合画面去色带，体积减半同时保持清晰观感。",
         "在「插件中心」或「外观」清理长期不用的插件与样式包，释放本地空间。",
         "开启右侧自动清理策略，3 天未使用的未绑定缓存视频会在启动时自动释放。",
         "分享场景给同好时优先使用 DR1 口令，无需附带大体积本地视频文件。"

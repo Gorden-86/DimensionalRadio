@@ -17,6 +17,12 @@
         <StackPanel>
             <TextBlock x:Name="TitleText" FontSize="17" FontWeight="SemiBold" />
             <TextBlock x:Name="MessageText" Margin="0,10,0,0" TextWrapping="Wrap" LineHeight="21" />
+            <TextBox x:Name="InputBox" Style="{StaticResource InputBox}" Margin="0,14,0,0"
+                     Visibility="Collapsed" />
+            <StackPanel x:Name="SecondaryInputPanel" Margin="0,12,0,0" Visibility="Collapsed">
+                <TextBlock x:Name="SecondaryInputLabel" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                <TextBox x:Name="SecondaryInputBox" Style="{StaticResource InputBox}" />
+            </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
                 <Button x:Name="CancelButton" Content="取消" Style="{StaticResource GhostButton}" Click="CancelClicked" />

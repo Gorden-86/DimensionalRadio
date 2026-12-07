@@ -44,6 +44,12 @@ public sealed record PlaybackSnapshot
     /// </summary>
     public string? AppleSongId { get; init; }
 
+    /// <summary>网易云内存读到的真实歌曲 ID，供网易云歌词源直拉歌词接口。</summary>
+    public string? NetEaseSongId { get; init; }
+
+    /// <summary>内存元数据里带出的高清封面原图地址（如网易云 p1.music.126.net）。</summary>
+    public string? CoverUrl { get; init; }
+
     /// <summary>
     /// 播放器上报上面那个位置时的系统时间。播放器不是每秒都发事件，
     /// 界面要靠它把位置往前推，否则进度条会一直停在原地。

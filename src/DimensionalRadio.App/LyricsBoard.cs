@@ -39,6 +39,7 @@ internal sealed class LyricsBoard
     // "自动"用最早交到的那份；用户手动选源只对当前这首歌生效，切歌后自动回到先到先用。
     private readonly List<LyricDocument> _documents = [];
     private string? _activeSource;
+    private string _preferredAutoSource = "QQ 音乐";
     private LyricDocument? _current;
     private string _trackKey = string.Empty;
     private double _broadcastDuration;
@@ -94,11 +95,14 @@ internal sealed class LyricsBoard
     /// <summary>用户锁定的来源；null = 自动（先到先用）。</summary>
     public string? ActiveSource => _activeSource;
 
-    /// <summary>自动模式优先选 QQ 音乐（逐字和译文质量更稳），其它来源兜底先到先用。</summary>
-    private static bool IsPreferredSource(string source) =>
-        string.Equals(source, "QQ 音乐", StringComparison.Ordinal);
+    /// <summary>
+    /// 自动模式首选来源：有内存精确读取到的同源 ID（如网易云 songId）时优先同源直拉结果，
+    /// 否则退回 QQ 音乐（Apple Music 的曲库 ID 并非内存直读，不走同源置顶）。
+    /// </summary>
+    private bool IsPreferredSource(string source) =>
+        string.Equals(source, _preferredAutoSource, StringComparison.Ordinal);
 
-    /// <summary>切歌词来源：null 回自动（有 QQ 音乐优先用 QQ），其余按名字认。</summary>
+    /// <summary>切歌词来源：null 回自动（优先当前首选源，没有就先到先用），其余按名字认。</summary>
     public void SetSource(string? source)
     {
         _activeSource = source;
@@ -370,6 +374,10 @@ internal sealed class LyricsBoard
     /// </summary>
     private void Broadcast(PlaybackSnapshot playback, bool allowOriginal = true)
     {
+        _preferredAutoSource = !string.IsNullOrWhiteSpace(playback.NetEaseSongId)
+            ? "网易云"
+            : "QQ 音乐";
+
         var plugins = _host.LyricsPlugins;
 
         if (plugins.Count == 0)
@@ -400,7 +408,10 @@ internal sealed class LyricsBoard
         var request = new LyricRequest(playback.Title, playback.Artist, playback.Album,
             playback.DurationSeconds > 0 ? playback.DurationSeconds : null,
             playback.SourceId, playback.CanonicalTitle, playback.CanonicalArtist, playback.CanonicalAlbum,
-            playback.AppleSongId);
+            playback.AppleSongId)
+        {
+            NetEaseSongId = playback.NetEaseSongId
+        };
 
         // 广播给每个歌词源，源之间互不认识、互不等待：谁先交词谁先上屏，后交的顶先交的。
         var tasks = plugins.Select(plugin =>

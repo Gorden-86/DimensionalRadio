@@ -7,7 +7,7 @@
     <RootNamespace>DimensionalRadio.Plugins.Lyrics</RootNamespace>
     <Authors>Dimensional Radio</Authors>
     <!-- 版本号只写在这里，插件运行时读程序集；1.4.0 补 QQ 罗马音、Apple TTML 时间和曲目短缓存 -->
-    <Version>1.4.1</Version>
+    <Version>1.4.2</Version>
     <!-- 官方插件随主程序协议走；SDK 默认 MIT 是给第三方的 -->
     <PluginLicense>Apache-2.0</PluginLicense>
     <!-- 类库默认不复制 NuGet 依赖，插件运行时找不到歌词库 -->
