@@ -10,6 +10,7 @@ using DimensionalRadio.App.ViewModels;
 using DimensionalRadio.App.Views;
 using DimensionalRadio.Core;
 using DimensionalRadio.Core.Models;
+using DimensionalRadio.Core.Storage;
 using DimensionalRadio.Core.Wallpaper;
 
 namespace DimensionalRadio.App;
@@ -20,9 +21,17 @@ namespace DimensionalRadio.App;
 public partial class MainWindow : Window
 {
     private static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
+    private static string? _lastHandledShareCode;
     private bool _allowClose;
+    private bool _isPromptingShareCode;
     private MainViewModel? _boundVm;
     private int _pageAnimVersion;
+
+    /// <summary>记录程序自己刚复制出去的 DR1 口令，切回主窗口时不重复弹出导入窗。</summary>
+    public static void MarkSelfCopiedShareCode(string code)
+    {
+        if (!string.IsNullOrWhiteSpace(code)) _lastHandledShareCode = code.Trim();
+    }
 
     public MainWindow()
     {
@@ -73,6 +82,56 @@ public partial class MainWindow : Window
     {
         base.OnStateChanged(e);
         WindowAppearance.Apply(this);
+    }
+
+    /// <summary>
+    /// 仅在主窗口切回前台时检查一次剪贴板：识别到新的有效 DR1 口令即弹出导入预览，
+    /// 不挂全局常驻监听，同一条口令或程序自己刚复制的口令不重复打扰。
+    /// </summary>
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        TryPromptClipboardShareCode();
+    }
+
+    private void TryPromptClipboardShareCode()
+    {
+        if (!IsLoaded || _isPromptingShareCode || OwnedWindows.Count > 0 || _boundVm is null) return;
+
+        string clip;
+        try
+        {
+            if (!Clipboard.ContainsText()) return;
+            clip = Clipboard.GetText();
+        }
+        catch
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(clip) || !clip.Contains(WorkPackService.ShareCodePrefix, StringComparison.Ordinal))
+            return;
+
+        var key = clip.Trim();
+        if (string.Equals(key, _lastHandledShareCode, StringComparison.Ordinal)) return;
+
+        if (!WorkPackService.TryParseShareCode(key, out _, out _)) return;
+
+        _lastHandledShareCode = key;
+        _isPromptingShareCode = true;
+
+        var library = _boundVm.Library;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, async () =>
+        {
+            try
+            {
+                await library.OpenDetectedShareCodeAsync(key);
+            }
+            finally
+            {
+                _isPromptingShareCode = false;
+            }
+        });
     }
 
     /// <summary>

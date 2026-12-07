@@ -63,8 +63,10 @@ public partial class NowPlayingViewModel : ObservableObject, IRefreshable
 
     private void OnLyricFrameUpdated(LyricFrame frame)
     {
-        var line1 = frame.Playing ? frame.Text : string.Empty;
-        var line2 = frame.Playing
+        // 没有安装任何歌词插件时，正在播放页静默不显示歌词区，不弹提示文案。
+        var hasLyricsPlugin = _host.LyricsPlugins.Count > 0;
+        var line1 = hasLyricsPlugin && frame.Playing ? frame.Text : string.Empty;
+        var line2 = hasLyricsPlugin && frame.Playing
             ? (!string.IsNullOrWhiteSpace(frame.Translation) ? frame.Translation : frame.Romanization ?? string.Empty)
             : string.Empty;
 
@@ -115,8 +117,6 @@ public partial class NowPlayingViewModel : ObservableObject, IRefreshable
     [ObservableProperty] private ObservableCollection<Scene> _workScenes = [];
     [ObservableProperty] private Scene? _selectedScene;
     [ObservableProperty] private bool _hasWorkScenes;
-    [ObservableProperty] private string _feedback = string.Empty;
-    [ObservableProperty] private bool _hasFeedback;
 
     partial void OnWorkSearchQueryChanged(string value) => ApplyWorkFilter();
 
@@ -327,6 +327,14 @@ public partial class NowPlayingViewModel : ObservableObject, IRefreshable
 
         // 插件装卸过后有没有字幕导入跟着变，按钮只在有插件认领时出现。
         HasLyricsImporter = _host.LyricsImporters.Any();
+
+        if (_host.LyricsPlugins.Count == 0)
+        {
+            LyricLine1 = string.Empty;
+            LyricLine2 = string.Empty;
+            HasLyricLine = false;
+            HasLyricLine2 = false;
+        }
     }
 
     private void ApplyWorkFilter()
@@ -421,8 +429,6 @@ public partial class NowPlayingViewModel : ObservableObject, IRefreshable
         if (trackChanged)
         {
             _lastTrackKey = trackKey;
-            Feedback = string.Empty;
-            HasFeedback = false;
         }
 
         var matchedWorkId = state.Match.Work?.Id;
@@ -457,9 +463,10 @@ public partial class NowPlayingViewModel : ObservableObject, IRefreshable
         RefreshWorkScenes(found);
     }
 
-    private void ShowFeedback(string message)
+    private static void ShowFeedback(string message)
     {
-        Feedback = message;
-        HasFeedback = true;
+        if (string.IsNullOrWhiteSpace(message)) return;
+        Application.Current?.Dispatcher.InvokeAsync(() =>
+            (Application.Current.MainWindow as MainWindow)?.ShowToast(message));
     }
 }

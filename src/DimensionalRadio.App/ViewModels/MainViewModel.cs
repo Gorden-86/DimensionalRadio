@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using DimensionalRadio.App.Views;
 using DimensionalRadio.Core;
 using DimensionalRadio.Core.Models;
+using DimensionalRadio.Core.Storage;
 
 namespace DimensionalRadio.App.ViewModels;
 
@@ -47,7 +48,7 @@ public partial class MainViewModel : ObservableObject
     private static readonly Brush PausedBrush = Frozen(Color.FromRgb(0x92, 0x95, 0xA3));
     private WallpaperConsoleWindow? _wallpaperConsole;
     private DesktopLyricsWindow? _desktopLyrics;
-    private TrackToastWindow? _trackToast;
+    private readonly Dictionary<int, TrackToastWindow> _trackToasts = new();
     private readonly LyricsBoard _lyricsBoard;
     private int _consoleSceneId;
     private string? _lastToastTrackKey;
@@ -148,8 +149,8 @@ public partial class MainViewModel : ObservableObject
         _desktopLyrics?.Close();
         _desktopLyrics = null;
 
-        _trackToast?.Close();
-        _trackToast = null;
+        foreach (var toast in _trackToasts.Values) toast.Close();
+        _trackToasts.Clear();
     }
 
     /// <summary>同步样式包里的左侧导航自定义图标，未提供则回退默认字体图标。</summary>
@@ -307,9 +308,10 @@ public partial class MainViewModel : ObservableObject
         if (string.Equals(key, _lastToastTrackKey, StringComparison.Ordinal))
         {
             // 同一首歌的封面或场景名往往晚一拍到达，胶囊还在展示时原地无缝补上
-            if (_trackToast is { IsVisible: true })
+            foreach (var toast in _trackToasts.Values)
             {
-                _trackToast.UpdateMetadata(
+                if (!toast.IsVisible) continue;
+                toast.UpdateMetadata(
                     playback.Title,
                     playback.Artist,
                     badgeText,
@@ -332,32 +334,85 @@ public partial class MainViewModel : ObservableObject
         }
 
         RadioLog.Info($"[切歌通知] 弹出：{playback.Title} · {playback.Artist}（停留 {settings.TrackToastDurationSeconds:0}s）");
+        ShowTrackToasts(playback.Title, playback.Artist, badgeText, playback.Artwork, playback.IsPlaying, settings);
+    }
 
-        _trackToast ??= new TrackToastWindow(
-            onOpenNowPlaying: () =>
+    /// <summary>在设置「通知」页点击预览时，按当前最新设置立刻在目标显示器弹出切歌通知。</summary>
+    public void PreviewTrackToast()
+    {
+        var settings = _runtime.Settings;
+        var state = _runtime.State;
+        var playback = state.Playback;
+        var hasTrack = playback.HasSession && !string.IsNullOrWhiteSpace(playback.Title);
+        var title = hasTrack ? playback.Title : "次元电台 · 通知效果预览";
+        var artist = hasTrack ? playback.Artist : "Dimensional Radio";
+        var badge = hasTrack ? (state.CurrentScene?.Name ?? state.Match.Work?.Name) : "示例预览";
+        var artwork = hasTrack ? playback.Artwork : null;
+
+        ShowTrackToasts(title, artist, badge, artwork, !hasTrack || playback.IsPlaying, settings);
+    }
+
+    private void ShowTrackToasts(
+        string title,
+        string artist,
+        string? badgeText,
+        byte[]? artwork,
+        bool isPlaying,
+        RadioSettings settings)
+    {
+        var accent = ResolveToastAccent(artwork);
+        var availableCount = DimensionalRadio.Core.Wallpaper.Monitors.All().Count;
+        var targetMonitors = settings.TrackToastMonitors
+            .Where(i => i >= 0 && i < availableCount)
+            .Distinct()
+            .ToList();
+        if (targetMonitors.Count == 0) targetMonitors.Add(0);
+
+        var desktopLyricsOn = DesktopLyricsEnabled();
+        var avoidTopConsole = _wallpaperConsole is { IsVisible: true } && desktopLyricsOn;
+        var avoidBottomConsole = _wallpaperConsole is { IsVisible: true } && !desktopLyricsOn;
+
+        foreach (var monitorIndex in targetMonitors)
+        {
+            if (!_trackToasts.TryGetValue(monitorIndex, out var toast))
             {
-                SelectedNav = Nav("nowplaying");
-                if (Application.Current.MainWindow is { } win)
-                {
-                    if (!win.IsVisible) win.Show();
-                    if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal;
-                    win.Activate();
-                }
-            },
-            readSpectrum: _plugins.ReadAudioSpectrum,
-            onPrevious: () => _ = _runtime.TryPreviousAsync(),
-            onPlayPause: () => _ = _runtime.TryPlayPauseAsync(),
-            onNext: () => _ = _runtime.TryNextAsync());
+                toast = new TrackToastWindow(
+                    onOpenNowPlaying: () =>
+                    {
+                        SelectedNav = Nav("nowplaying");
+                        if (Application.Current.MainWindow is { } win)
+                        {
+                            if (!win.IsVisible) win.Show();
+                            if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal;
+                            win.Activate();
+                        }
+                    },
+                    readSpectrum: _plugins.ReadAudioSpectrum,
+                    onPrevious: () => _ = _runtime.TryPreviousAsync(),
+                    onPlayPause: () => _ = _runtime.TryPlayPauseAsync(),
+                    onNext: () => _ = _runtime.TryNextAsync());
+                _trackToasts[monitorIndex] = toast;
+            }
 
-        _trackToast.ShowTrack(
-            playback.Title,
-            playback.Artist,
-            badgeText,
-            playback.Artwork,
-            ResolveToastAccent(playback.Artwork),
-            settings.TrackToastDurationSeconds,
-            avoidTopConsole,
-            playback.IsPlaying);
+            // 主屏开着桌面歌词时，底部居中通知自动走顶部居中，避免与桌面歌词重叠同时仍贴屏幕边缘。
+            var effectivePosition = monitorIndex == 0 && desktopLyricsOn && settings.TrackToastPosition == TrackToastPosition.BottomCenter
+                ? TrackToastPosition.TopCenter
+                : settings.TrackToastPosition;
+
+            toast.ShowTrack(
+                title,
+                artist,
+                badgeText,
+                artwork,
+                accent,
+                settings.TrackToastDurationSeconds,
+                avoidTopConsole,
+                isPlaying,
+                effectivePosition,
+                settings.TrackToastHoverMode,
+                monitorIndex,
+                avoidBottomConsole);
+        }
     }
 
     private static Color ResolveToastAccent(byte[]? artwork)

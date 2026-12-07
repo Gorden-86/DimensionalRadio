@@ -8,7 +8,7 @@
         FontFamily="{StaticResource UiFont}">
 
     <StackPanel Margin="24,20,24,22">
-        <TextBlock Text="粘贴分享口令" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+        <TextBlock x:Name="PasteLabel" Text="粘贴分享口令" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
 
         <TextBox x:Name="CodeInput" Style="{StaticResource InputBox}"
                  Height="96" AcceptsReturn="True" TextWrapping="Wrap"
@@ -19,13 +19,64 @@
         <!-- 实时口令预览卡 -->
         <Border x:Name="PreviewCard" Background="{DynamicResource PanelBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                CornerRadius="10" Padding="14,10" Margin="0,10,0,0" Visibility="Collapsed">
-            <StackPanel>
-                <TextBlock x:Name="PreviewTitle" FontSize="13.5" FontWeight="SemiBold"
-                           Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="PreviewDetail" FontSize="12" Foreground="{DynamicResource MutedBrush}"
-                           Margin="0,4,0,0" TextWrapping="Wrap" />
-            </StackPanel>
+                CornerRadius="10" Padding="14,12" Margin="0,10,0,0" Visibility="Collapsed">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- B 站视频源封面预览（单场景显示单卡+时长，多场景自动堆叠，支持滚轮/点击翻看，最多 10 张） -->
+                <Grid x:Name="PreviewCoverFrame" Grid.Column="0" Width="138" Height="80"
+                      Margin="0,0,14,0" VerticalAlignment="Center" Visibility="Collapsed"
+                      PreviewMouseWheel="OnCoverMouseWheel" MouseLeftButtonUp="OnCoverClicked">
+                    <!-- 堆叠底层卡片 2（>=3 张时可见） -->
+                    <Border x:Name="StackBack2" Width="128" Height="72" CornerRadius="8"
+                            HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                            Margin="10,0,0,8" Opacity="0.32"
+                            Background="{DynamicResource PanelAltBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            Visibility="Collapsed" />
+
+                    <!-- 堆叠底层卡片 1（>=2 张时可见） -->
+                    <Border x:Name="StackBack1" Width="128" Height="72" CornerRadius="8"
+                            HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                            Margin="5,0,0,4" Opacity="0.62"
+                            Background="{DynamicResource PanelAltBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            Visibility="Collapsed" />
+
+                    <!-- 最前主封面卡 -->
+                    <Border x:Name="FrontCoverCard" Width="128" Height="72" CornerRadius="8"
+                            HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                            Background="{DynamicResource PanelAltBrush}">
+                        <Border.Clip>
+                            <RectangleGeometry Rect="0,0,128,72" RadiusX="8" RadiusY="8" />
+                        </Border.Clip>
+                        <Grid>
+                            <Image x:Name="PreviewCoverImage" Stretch="UniformToFill"
+                                   RenderOptions.BitmapScalingMode="HighQuality">
+                                <Image.RenderTransform>
+                                    <TranslateTransform x:Name="PreviewCoverSlide" />
+                                </Image.RenderTransform>
+                            </Image>
+                            <Border x:Name="PreviewDurationBadge" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                    Margin="0,0,5,5" Padding="5,1" CornerRadius="4" Background="#B8000000"
+                                    Visibility="Collapsed">
+                                <TextBlock x:Name="PreviewDurationText" FontSize="10.5" FontWeight="Medium"
+                                           Foreground="#FFFFFF" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="PreviewTitle" FontSize="13.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="PreviewDetail" FontSize="12" Foreground="{DynamicResource MutedBrush}"
+                               Margin="0,4,0,0" LineHeight="19" TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
         </Border>
 
         <TextBlock x:Name="ErrorText" FontSize="12" Foreground="#E56B6F"
@@ -34,11 +85,11 @@
         <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,18,0,16" />
 
         <Grid>
-            <Button HorizontalAlignment="Left" Content="选择本地文件（.drpack / .json）"
+            <Button x:Name="BrowseFileButton" HorizontalAlignment="Left" Content="选择本地文件（.drpack / .json）"
                     Style="{StaticResource GhostButton}" Padding="14,8" Click="BrowseFileClicked" />
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="取消" Style="{StaticResource GhostButton}" Padding="16,8"
+                <Button x:Name="CancelButton" Content="取消" Style="{StaticResource GhostButton}" Padding="16,8"
                         Margin="0,0,8,0" IsCancel="True" Click="CancelClicked" />
                 <Button x:Name="ConfirmButton" Content="导入口令" Style="{StaticResource PrimaryButton}"
                         Padding="18,8" IsEnabled="False" Click="ImportCodeClicked" />

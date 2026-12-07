@@ -12,6 +12,7 @@ public sealed class MpvPreviewPlayer : IDisposable
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
     private readonly string _dllPath;
+    private readonly MpvQualityOptions _quality;
     private readonly object _gate = new();
 
     private MpvInterop? _mpv;
@@ -23,9 +24,10 @@ public sealed class MpvPreviewPlayer : IDisposable
     private bool _muted;
     private double _speed;
 
-    public MpvPreviewPlayer(string dllPath, double volume = 70, bool muted = false, double speed = 1)
+    public MpvPreviewPlayer(string dllPath, double volume = 70, bool muted = false, double speed = 1, MpvQualityOptions? quality = null)
     {
         _dllPath = dllPath;
+        _quality = quality ?? new MpvQualityOptions(false, false, false);
         _volume = Math.Clamp(volume, 0, 100);
         _muted = muted;
         _speed = speed is >= 0.25 and <= 4 ? speed : 1;
@@ -73,11 +75,14 @@ public sealed class MpvPreviewPlayer : IDisposable
             // B 站偶尔有连上不动的 CDN 节点，默认等 60 秒太久，关窗口也拽不回来。
             interop.SetOption("network-timeout", "10");
 
-            // 和壁纸同一条渲染链路：D3D11 + 硬解，子窗口必须 flip 才画得出来。
+            // 和壁纸同一条渲染链路：D3D11 + 硬解，子窗口必须 flip 才画得出来；开启 VSR/HDR 时对齐 d3d11va。
+            interop.SetOption("vo", "gpu");
             interop.SetOption("gpu-context", "d3d11");
             interop.SetOption("gpu-api", "d3d11");
-            interop.SetOption("hwdec", "auto-safe");
+            interop.SetOption("hwdec", _quality.EnableVsr || _quality.EnableRtxHdr ? "d3d11va" : "auto-safe");
             interop.SetOption("d3d11-flip", "yes");
+
+            MpvWallpaperProvider.ApplyQualityOptions(interop, _quality, "预览");
 
             var logFile = Path.Combine(AppPaths.LogDirectory, "mpv-preview.log");
             interop.SetOption("log-file", logFile);

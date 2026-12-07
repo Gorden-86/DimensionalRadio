@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DimensionalRadio.App.Views;
@@ -12,12 +15,22 @@ using Microsoft.Win32;
 
 namespace DimensionalRadio.App.ViewModels;
 
-/// <summary>场景编辑里的一首歌，带一个"是否关联到本场景"的勾。</summary>
-public partial class TrackChoice(LibraryTrack track, bool isSelected) : ObservableObject
+/// <summary>左栏作品条目：在 WorkSummary 基础上附带是否已配有效壁纸，方便置顶与筛选。</summary>
+public sealed record WorkListItem(WorkSummary Summary, bool HasWallpaper)
+{
+    public Work Work => Summary.Work;
+    public int TrackCount => Summary.TrackCount;
+    public int SceneCount => Summary.SceneCount;
+}
+
+/// <summary>场景编辑里的一首歌，带一个"是否关联到本场景"的勾，勾选变化即时自动保存。</summary>
+public partial class TrackChoice(LibraryTrack track, bool isSelected, Action? onChanged = null) : ObservableObject
 {
     public LibraryTrack Track { get; } = track;
 
     [ObservableProperty] private bool _isSelected = isSelected;
+
+    partial void OnIsSelectedChanged(bool value) => onChanged?.Invoke();
 }
 
 /// <summary>
@@ -28,39 +41,69 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
 {
     private readonly RadioRuntime _runtime;
     private readonly PluginHost _host;
-    private IReadOnlyList<WorkSummary> _allWorks = [];
+    private readonly DispatcherTimer _nameSaveTimer;
+    private readonly DispatcherTimer _workSaveTimer;
+    private readonly DispatcherTimer _trackAliasSaveTimer;
+    private IReadOnlyList<WorkListItem> _allWorks = [];
+    private CancellationTokenSource? _previewCts;
+    private string? _previewCacheKey;
+    private bool _isLoadingScene;
+    private bool _isLoadingWork;
+    private bool _isLoadingTrack;
 
     public LibraryViewModel(RadioRuntime runtime, PluginHost host)
     {
         _runtime = runtime;
         _host = host;
 
-        HasVideoSource = _host.VideoSources.Count > 0;
-        host.Changed += () =>
+        _nameSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _nameSaveTimer.Tick += (_, _) =>
         {
-            HasVideoSource = _host.VideoSources.Count > 0;
-            OnPropertyChanged(nameof(VideoSourceLabel));
+            _nameSaveTimer.Stop();
+            if (!_isLoadingScene) TrySaveCurrentScene(showSavedToast: false);
         };
+
+        _workSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _workSaveTimer.Tick += (_, _) =>
+        {
+            _workSaveTimer.Stop();
+            if (!_isLoadingWork) SaveWorkQuietly();
+        };
+
+        _trackAliasSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _trackAliasSaveTimer.Tick += (_, _) =>
+        {
+            _trackAliasSaveTimer.Stop();
+            if (!_isLoadingTrack) SaveTrackAliasesQuietly();
+        };
+
+        HasVideoSource = _host.VideoSources.Count > 0;
+        host.Changed += () => HasVideoSource = _host.VideoSources.Count > 0;
     }
 
     public IReadOnlyList<SceneResourceType> ResourceTypes { get; } = Enum.GetValues<SceneResourceType>();
 
     [ObservableProperty] private bool _hasVideoSource;
 
-    public string VideoSourceLabel => _host.VideoSources.FirstOrDefault() is { } source
-        ? $"从{source.Name.Replace("视频源", "")}加载"
-        : "选择视频加载";
-
     // 右栏两个标签：场景（默认） / 歌曲与作品信息
     [ObservableProperty] private bool _showScenesTab = true;
     [ObservableProperty] private bool _showWorkTab;
 
-    // 左栏：作品列表
-    [ObservableProperty] private ObservableCollection<WorkSummary> _works = [];
-    [ObservableProperty] private WorkSummary? _selectedWork;
+    // 左栏：作品列表（已配壁纸置顶，支持「全部 / 有壁纸」筛选）
+    [ObservableProperty] private ObservableCollection<WorkListItem> _works = [];
+    [ObservableProperty] private WorkListItem? _selectedWork;
     [ObservableProperty] private string _searchText = string.Empty;
+    [ObservableProperty] private bool _onlyWithWallpaper;
     [ObservableProperty] private string _newWorkName = string.Empty;
     [ObservableProperty] private bool _hasWorkSelection;
+
+    [RelayCommand]
+    private void ShowAllWorks() => OnlyWithWallpaper = false;
+
+    [RelayCommand]
+    private void ShowWallpaperWorks() => OnlyWithWallpaper = true;
+
+    partial void OnOnlyWithWallpaperChanged(bool value) => ApplyFilter();
 
     // 作品与歌曲编辑
     [ObservableProperty] private string _editWorkName = string.Empty;
@@ -68,6 +111,7 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
     [ObservableProperty] private string _editWorkAliases = string.Empty;
     [ObservableProperty] private ObservableCollection<LibraryTrack> _tracks = [];
     [ObservableProperty] private LibraryTrack? _selectedTrack;
+    [ObservableProperty] private bool _hasTrackSelection;
     [ObservableProperty] private string _trackAliases = string.Empty;
     [ObservableProperty] private string _newTrackTitle = string.Empty;
     [ObservableProperty] private string _newTrackArtist = string.Empty;
@@ -84,10 +128,9 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
     [ObservableProperty] private bool _editSceneDefault;
     [ObservableProperty] private bool _hasSceneSelection;
     [ObservableProperty] private bool _hasResource;
-
-    // 统一状态反馈
-    [ObservableProperty] private string _feedback = string.Empty;
-    [ObservableProperty] private bool _hasFeedback;
+    [ObservableProperty] private ImageSource? _scenePreview;
+    [ObservableProperty] private bool _hasScenePreview;
+    [ObservableProperty] private string _resourceDisplayName = "尚未选择画面";
 
     [RelayCommand]
     private void SwitchToScenes()
@@ -121,26 +164,37 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         ShowFeedback("作品已创建");
     }
 
-    [RelayCommand]
-    private void SaveWork()
+    private void SaveWorkQuietly()
     {
-        if (SelectedWork is null) return;
+        if (SelectedWork is null || string.IsNullOrWhiteSpace(EditWorkName)) return;
 
-        if (string.IsNullOrWhiteSpace(EditWorkName))
-        {
-            ShowFeedback("作品名不能为空");
-            return;
-        }
-
+        var trimmedName = EditWorkName.Trim();
+        var trimmedOriginal = EditWorkOriginal.Trim();
         var aliases = EditWorkAliases
             .Split(['\r', '\n', ';', '；'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToArray();
 
-        _runtime.Library.UpdateWork(SelectedWork.Work.Id, EditWorkName, EditWorkOriginal, aliases);
-        var id = SelectedWork.Work.Id;
-        Refresh();
-        FocusWork(id);
-        ShowFeedback("作品已保存");
+        var workId = SelectedWork.Work.Id;
+        _runtime.Library.UpdateWork(workId, trimmedName, trimmedOriginal, aliases);
+
+        // 原地更新当前条目名称，避免重建列表打断输入框光标。
+        var updatedWork = SelectedWork.Work with { Name = trimmedName, OriginalName = trimmedOriginal, Aliases = aliases };
+        var updatedItem = SelectedWork with { Summary = SelectedWork.Summary with { Work = updatedWork } };
+        _allWorks = _allWorks.Select(w => w.Work.Id == workId ? updatedItem : w).ToArray();
+        var idx = Works.IndexOf(SelectedWork);
+        if (idx >= 0)
+        {
+            _isLoadingWork = true;
+            try
+            {
+                Works[idx] = updatedItem;
+                SelectedWork = updatedItem;
+            }
+            finally
+            {
+                _isLoadingWork = false;
+            }
+        }
     }
 
     [RelayCommand]
@@ -201,8 +255,7 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         ShowFeedback("已从作品移除");
     }
 
-    [RelayCommand]
-    private void SaveTrackAliases()
+    private void SaveTrackAliasesQuietly()
     {
         if (SelectedTrack is null) return;
 
@@ -211,7 +264,6 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
             .ToArray();
 
         _runtime.Library.SetTrackAliases(SelectedTrack.Id, aliases);
-        ShowFeedback("别名已保存");
     }
 
     // —— 场景 ——
@@ -252,22 +304,24 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
     }
 
     [RelayCommand]
-    private void SaveScene()
+    private void SaveScene() => TrySaveCurrentScene(showSavedToast: true);
+
+    private bool TrySaveCurrentScene(bool showSavedToast)
     {
-        if (SelectedScene is null) return;
+        if (SelectedScene is null) return false;
 
         var trimmedName = EditSceneName.Trim();
         if (trimmedName.Length == 0)
         {
             ShowFeedback("场景名不能为空");
-            return;
+            return false;
         }
 
         if (Scenes.Any(s => s.Id != SelectedScene.Id &&
                             string.Equals(s.Name.Trim(), trimmedName, StringComparison.OrdinalIgnoreCase)))
         {
             ShowFeedback($"已存在名为「{trimmedName}」的场景，请换一个名称");
-            return;
+            return false;
         }
 
         var updated = SelectedScene with
@@ -283,7 +337,8 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         _runtime.Library.SetSceneTracks(updated.Id, Choices.Where(choice => choice.IsSelected).Select(choice => choice.Track.Id).ToArray());
 
         ReloadScenes(updated.Id);
-        ShowFeedback("场景已保存");
+        if (showSavedToast) ShowFeedback("场景已保存");
+        return true;
     }
 
     [RelayCommand]
@@ -308,9 +363,10 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
     private async Task ApplySceneAsync()
     {
         if (SelectedScene is null) return;
+        if (!TrySaveCurrentScene(showSavedToast: false)) return;
 
         var error = await _runtime.ApplySceneAsync(SelectedScene.Id);
-        ShowFeedback(error ?? $"已切换到「{SelectedScene.Name}」");
+        ShowFeedback(error ?? $"已保存并切换到「{SelectedScene.Name}」");
     }
 
     [RelayCommand]
@@ -333,7 +389,23 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
             }
         };
 
-        if (dialog.ShowDialog() == true) EditScenePath = dialog.FileName;
+        if (dialog.ShowDialog() == true)
+        {
+            EditScenePath = dialog.FileName;
+            var ext = Path.GetExtension(dialog.FileName).ToLowerInvariant();
+            EditSceneType = ext switch
+            {
+                ".html" or ".htm" => SceneResourceType.Web,
+                ".jpg" or ".jpeg" or ".png" or ".webp" or ".bmp" or ".gif" => SceneResourceType.Image,
+                _ => SceneResourceType.Video
+            };
+            if (TrySaveCurrentScene(showSavedToast: false))
+            {
+                RefreshCurrentWorkWallpaperFlag();
+                if (SelectedScene is not null) LoadScenePreview(SelectedScene, forceRefreshThumb: true);
+                ShowFeedback("已绑定本地画面并保存");
+            }
+        }
     }
 
     public bool CanPreviewResource => !string.IsNullOrWhiteSpace(EditScenePath);
@@ -410,8 +482,14 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         if (window.ShowDialog() == true && !string.IsNullOrEmpty(window.SelectedPath))
         {
             EditScenePath = window.SelectedPath;
+            EditSceneType = SceneResourceType.Video;
             HasResource = true;
-            ShowFeedback("视频已加载为壁纸");
+            if (TrySaveCurrentScene(showSavedToast: false))
+            {
+                RefreshCurrentWorkWallpaperFlag();
+                if (SelectedScene is not null) LoadScenePreview(SelectedScene, forceRefreshThumb: true);
+                ShowFeedback("已绑定并保存为当前场景壁纸");
+            }
         }
     }
 
@@ -423,7 +501,7 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         var selectedTrackId = SelectedTrack?.Id;
         var selectedSceneId = SelectedScene?.Id;
 
-        _allWorks = _runtime.Library.GetWorkSummaries();
+        _allWorks = BuildWorkListItems();
         ApplyFilter();
 
         if (selectedWorkId is not null) FocusWork(selectedWorkId.Value);
@@ -437,85 +515,297 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
 
     public void FocusWork(int workId, bool openScenes = false)
     {
-        if (_allWorks.Count == 0) _allWorks = _runtime.Library.GetWorkSummaries();
+        if (_allWorks.Count == 0) _allWorks = BuildWorkListItems();
 
-        var summary = _allWorks.FirstOrDefault(item => item.Work.Id == workId);
-        if (summary is null) return;
+        var item = _allWorks.FirstOrDefault(entry => entry.Work.Id == workId);
+        if (item is null) return;
 
-        if (!Works.Contains(summary))
+        if (!Works.Contains(item))
         {
             SearchText = string.Empty;
+            OnlyWithWallpaper = false;
             ApplyFilter();
         }
 
-        SelectedWork = Works.FirstOrDefault(item => item.Work.Id == workId);
+        SelectedWork = Works.FirstOrDefault(entry => entry.Work.Id == workId);
         if (openScenes) SwitchToScenes();
+    }
+
+    private IReadOnlyList<WorkListItem> BuildWorkListItems()
+    {
+        var summaries = _runtime.Library.GetWorkSummaries();
+        var items = new List<WorkListItem>(summaries.Count);
+        foreach (var summary in summaries)
+        {
+            var hasWallpaper = summary.SceneCount > 0 && _runtime.Library
+                .GetScenes(summary.Work.Id)
+                .Any(s => !string.IsNullOrWhiteSpace(s.ResourcePath) && File.Exists(s.ResourcePath));
+            items.Add(new WorkListItem(summary, hasWallpaper));
+        }
+
+        return items;
+    }
+
+    private void RefreshCurrentWorkWallpaperFlag()
+    {
+        if (SelectedWork is null) return;
+        var workId = SelectedWork.Work.Id;
+        var selectedSceneId = SelectedScene?.Id;
+        _allWorks = BuildWorkListItems();
+        ApplyFilter();
+        SelectedWork = Works.FirstOrDefault(w => w.Work.Id == workId) ?? Works.FirstOrDefault();
+        if (selectedSceneId is not null)
+            SelectedScene = Scenes.FirstOrDefault(s => s.Id == selectedSceneId);
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
 
-    partial void OnSelectedWorkChanged(WorkSummary? value)
+    partial void OnSelectedWorkChanged(WorkListItem? value)
     {
-        HasWorkSelection = value is not null;
-        Tracks = [];
-        SelectedTrack = null;
-        EditWorkName = value?.Work.Name ?? string.Empty;
-        EditWorkOriginal = value?.Work.OriginalName ?? string.Empty;
-        EditWorkAliases = value is null ? string.Empty : string.Join(Environment.NewLine, value.Work.Aliases);
-
-        if (value is null)
+        if (_isLoadingWork) return;
+        _workSaveTimer.Stop();
+        _isLoadingWork = true;
+        try
         {
-            Scenes = [];
-            SelectedScene = null;
-            return;
-        }
+            HasWorkSelection = value is not null;
+            Tracks = [];
+            SelectedTrack = null;
+            EditWorkName = value?.Work.Name ?? string.Empty;
+            EditWorkOriginal = value?.Work.OriginalName ?? string.Empty;
+            EditWorkAliases = value is null ? string.Empty : string.Join(Environment.NewLine, value.Work.Aliases);
 
-        var work = _runtime.Library.GetWork(value.Work.Id);
-        if (work is not null)
+            if (value is null)
+            {
+                Scenes = [];
+                SelectedScene = null;
+                return;
+            }
+
+            var work = _runtime.Library.GetWork(value.Work.Id);
+            if (work is not null)
+            {
+                EditWorkAliases = string.Join(Environment.NewLine, work.Aliases);
+                Tracks = new ObservableCollection<LibraryTrack>(_runtime.Library.GetTracksOfWork(work.Id));
+            }
+
+            ReloadScenes(null);
+        }
+        finally
         {
-            EditWorkAliases = string.Join(Environment.NewLine, work.Aliases);
-            Tracks = new ObservableCollection<LibraryTrack>(_runtime.Library.GetTracksOfWork(work.Id));
+            _isLoadingWork = false;
         }
+    }
 
-        ReloadScenes(null);
+    partial void OnEditWorkNameChanged(string value) => ScheduleWorkAutoSave();
+    partial void OnEditWorkOriginalChanged(string value) => ScheduleWorkAutoSave();
+    partial void OnEditWorkAliasesChanged(string value) => ScheduleWorkAutoSave();
+
+    private void ScheduleWorkAutoSave()
+    {
+        if (_isLoadingWork || SelectedWork is null) return;
+        _workSaveTimer.Stop();
+        _workSaveTimer.Start();
     }
 
     partial void OnSelectedTrackChanged(LibraryTrack? value)
     {
-        TrackAliases = value is null
-            ? string.Empty
-            : string.Join(Environment.NewLine, _runtime.Library.GetTrackAliases(value.Id));
+        _trackAliasSaveTimer.Stop();
+        _isLoadingTrack = true;
+        try
+        {
+            HasTrackSelection = value is not null;
+            TrackAliases = value is null
+                ? string.Empty
+                : string.Join(Environment.NewLine, _runtime.Library.GetTrackAliases(value.Id));
+        }
+        finally
+        {
+            _isLoadingTrack = false;
+        }
+    }
+
+    partial void OnTrackAliasesChanged(string value)
+    {
+        if (_isLoadingTrack || SelectedTrack is null) return;
+        _trackAliasSaveTimer.Stop();
+        _trackAliasSaveTimer.Start();
     }
 
     partial void OnSelectedSceneChanged(Scene? value)
     {
-        HasSceneSelection = value is not null;
-        if (value is null)
+        _nameSaveTimer.Stop();
+        _isLoadingScene = true;
+        try
         {
-            EditSceneName = string.Empty;
-            EditScenePath = string.Empty;
-            Choices = [];
-            HasResource = false;
-            return;
+            HasSceneSelection = value is not null;
+            if (value is null)
+            {
+                EditSceneName = string.Empty;
+                EditScenePath = string.Empty;
+                Choices = [];
+                HasResource = false;
+                ResourceDisplayName = "尚未选择画面";
+                ClearScenePreview();
+                return;
+            }
+
+            EditSceneName = value.Name;
+            EditScenePath = value.ResourcePath;
+            EditSceneType = value.ResourceType;
+            EditSceneEnabled = value.IsEnabled;
+            EditSceneDefault = value.IsDefault;
+            HasResource = File.Exists(value.ResourcePath);
+            ResourceDisplayName = ResolveResourceLabel(value.ResourcePath);
+
+            var linked = _runtime.Library.GetSceneTracks(value.Id).Select(track => track.Id).ToHashSet();
+            Choices = new ObservableCollection<TrackChoice>(
+                _runtime.Library.GetTracksOfWork(value.WorkId)
+                    .Select(track => new TrackChoice(track, linked.Contains(track.Id), OnSceneFieldChanged)));
+
+            LoadScenePreview(value, forceRefreshThumb: false);
         }
+        finally
+        {
+            _isLoadingScene = false;
+        }
+    }
 
-        EditSceneName = value.Name;
-        EditScenePath = value.ResourcePath;
-        EditSceneType = value.ResourceType;
-        EditSceneEnabled = value.IsEnabled;
-        EditSceneDefault = value.IsDefault;
-        HasResource = File.Exists(value.ResourcePath);
+    partial void OnEditSceneNameChanged(string value)
+    {
+        if (_isLoadingScene) return;
+        _nameSaveTimer.Stop();
+        _nameSaveTimer.Start();
+    }
 
-        var linked = _runtime.Library.GetSceneTracks(value.Id).Select(track => track.Id).ToHashSet();
-        Choices = new ObservableCollection<TrackChoice>(
-            _runtime.Library.GetTracksOfWork(value.WorkId)
-                .Select(track => new TrackChoice(track, linked.Contains(track.Id))));
+    partial void OnEditSceneTypeChanged(SceneResourceType value) => OnSceneFieldChanged();
+    partial void OnEditSceneEnabledChanged(bool value) => OnSceneFieldChanged();
+    partial void OnEditSceneDefaultChanged(bool value) => OnSceneFieldChanged();
+
+    private void OnSceneFieldChanged()
+    {
+        if (_isLoadingScene || SelectedScene is null) return;
+        TrySaveCurrentScene(showSavedToast: false);
     }
 
     partial void OnEditScenePathChanged(string value)
     {
         HasResource = File.Exists(value);
+        ResourceDisplayName = ResolveResourceLabel(value);
         OnPropertyChanged(nameof(CanPreviewResource));
+    }
+
+    private static string ResolveResourceLabel(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return "尚未选择画面";
+        var trimmed = path.Trim();
+        var name = Path.GetFileNameWithoutExtension(trimmed);
+        if (string.IsNullOrWhiteSpace(name)) name = Path.GetFileName(trimmed);
+        return File.Exists(trimmed) ? name : $"{name}（文件不存在）";
+    }
+
+    private void ClearScenePreview()
+    {
+        _previewCts?.Cancel();
+        _previewCts?.Dispose();
+        _previewCts = null;
+        _previewCacheKey = null;
+        ScenePreview = null;
+        HasScenePreview = false;
+    }
+
+    /// <summary>异步加载当前场景的 16:9 缩略图预览（复用 thumbs 缓存与 ShellVideoInfo 抓帧）。</summary>
+    private void LoadScenePreview(Scene scene, bool forceRefreshThumb)
+    {
+        var path = scene.ResourcePath;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            ClearScenePreview();
+            return;
+        }
+
+        var cacheKey = $"{scene.Id}|{path}";
+        if (!forceRefreshThumb && HasScenePreview && string.Equals(_previewCacheKey, cacheKey, StringComparison.Ordinal))
+            return;
+
+        ClearScenePreview();
+        _previewCacheKey = cacheKey;
+
+        var cts = new CancellationTokenSource();
+        _previewCts = cts;
+        var token = cts.Token;
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                ImageSource? image = null;
+                if (scene.ResourceType == SceneResourceType.Image)
+                {
+                    image = LoadBitmapImage(path, 480);
+                }
+                else if (scene.ResourceType == SceneResourceType.Video)
+                {
+                    var thumbPath = Path.Combine(AppPaths.ThumbnailDirectory, $"scene-{scene.Id}.jpg");
+                    if (!forceRefreshThumb && File.Exists(thumbPath))
+                    {
+                        image = LoadBitmapImage(thumbPath, 480);
+                    }
+
+                    if (image is null)
+                    {
+                        image = ShellVideoInfo.TryGetThumbnail(path, 480, 270);
+                        if (image is not null) SaveThumbnailCache(image, thumbPath);
+                    }
+                }
+
+                if (token.IsCancellationRequested || image is null) return;
+                Application.Current?.Dispatcher.InvokeAsync(() =>
+                {
+                    if (token.IsCancellationRequested) return;
+                    ScenePreview = image;
+                    HasScenePreview = true;
+                });
+            }
+            catch
+            {
+                // 缩略图失败保持占位即可，不影响编辑。
+            }
+        }, token);
+    }
+
+    private static BitmapImage? LoadBitmapImage(string path, int decodeWidth)
+    {
+        try
+        {
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.DecodePixelWidth = decodeWidth;
+            bmp.UriSource = new Uri(path, UriKind.Absolute);
+            bmp.EndInit();
+            bmp.Freeze();
+            return bmp;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void SaveThumbnailCache(ImageSource source, string thumbPath)
+    {
+        try
+        {
+            if (source is not BitmapSource bmp) return;
+            Directory.CreateDirectory(AppPaths.ThumbnailDirectory);
+            var encoder = new JpegBitmapEncoder { QualityLevel = 86 };
+            encoder.Frames.Add(BitmapFrame.Create(bmp));
+            using var stream = File.Create(thumbPath);
+            encoder.Save(stream);
+        }
+        catch
+        {
+        }
     }
 
     private void ReloadScenes(int? selectSceneId)
@@ -538,22 +828,35 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
     private void ApplyFilter()
     {
         var query = SearchText.Trim();
-        var filtered = string.IsNullOrEmpty(query)
-            ? _allWorks
-            : _allWorks.Where(item =>
+        IEnumerable<WorkListItem> filtered = _allWorks;
+
+        if (OnlyWithWallpaper)
+            filtered = filtered.Where(item => item.HasWallpaper);
+
+        if (!string.IsNullOrEmpty(query))
+        {
+            filtered = filtered.Where(item =>
                 item.Work.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 item.Work.OriginalName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 item.Work.Aliases.Any(alias => alias.Contains(query, StringComparison.OrdinalIgnoreCase)));
+        }
 
-        Works = new ObservableCollection<WorkSummary>(filtered);
+        // 有壁纸的作品始终排在前面，常用作品不会被大曲库淹没。
+        Works = new ObservableCollection<WorkListItem>(
+            filtered.OrderByDescending(item => item.HasWallpaper));
     }
 
     // —— 场景与作品分享（口令 / 离线完整包）及统一导入 ——
 
     [RelayCommand]
-    private async Task OpenImportDialogAsync()
+    private Task OpenImportDialogAsync() => RunImportDialogAsync(detectedShareCode: null);
+
+    /// <summary>剪贴板自动识别到 DR1 口令时，直接弹出精简确认窗。</summary>
+    public Task OpenDetectedShareCodeAsync(string shareCode) => RunImportDialogAsync(shareCode);
+
+    private async Task RunImportDialogAsync(string? detectedShareCode)
     {
-        var window = new ImportWorkPackWindow();
+        var window = new ImportWorkPackWindow(detectedShareCode);
         if (Application.Current.MainWindow is { } owner) window.Owner = owner;
 
         if (window.ShowDialog() != true) return;
@@ -628,6 +931,7 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         {
             var code = WorkPackService.ExportSceneShareCode(_runtime.Library, SelectedScene.Id);
             Clipboard.SetText(code);
+            MainWindow.MarkSelfCopiedShareCode(code);
             ShowFeedback("已复制单场景分享口令");
         }
         catch (Exception ex)
@@ -675,6 +979,7 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         {
             var code = WorkPackService.ExportWorkShareCode(_runtime.Library, SelectedWork.Work.Id);
             Clipboard.SetText(code);
+            MainWindow.MarkSelfCopiedShareCode(code);
             ShowFeedback("已复制整部作品分享口令");
         }
         catch (Exception ex)
@@ -720,9 +1025,10 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         return string.IsNullOrEmpty(cleaned) ? "work" : cleaned;
     }
 
-    private void ShowFeedback(string message)
+    private static void ShowFeedback(string message)
     {
-        Feedback = message;
-        HasFeedback = true;
+        if (string.IsNullOrWhiteSpace(message)) return;
+        Application.Current?.Dispatcher.InvokeAsync(() =>
+            (Application.Current.MainWindow as MainWindow)?.ShowToast(message));
     }
 }

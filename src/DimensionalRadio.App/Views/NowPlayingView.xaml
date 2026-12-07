@@ -302,7 +302,7 @@
                             <StackPanel Margin="20,18">
                                 <TextBlock Text="壁纸与歌词" Style="{StaticResource SectionTitle}" />
                                 <WrapPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                    <Button Style="{StaticResource PrimaryButton}" Padding="16,9" Margin="0,0,10,0"
+                                    <Button Style="{StaticResource PrimaryButton}" Padding="16,9" Margin="0,0,10,10"
                                             Command="{Binding AssignLocalWallpaperCommand}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE8B9;" FontFamily="Segoe MDL2 Assets" FontSize="13"
@@ -310,16 +310,16 @@
                                             <TextBlock Text="本地壁纸" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
-                                    <Button Style="{StaticResource GhostButton}" Padding="16,9" Margin="0,0,10,0"
+                                    <Button Style="{StaticResource GhostButton}" Padding="16,9" Margin="0,0,10,10"
                                             Command="{Binding AssignBiliWallpaperCommand}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE714;" FontFamily="Segoe MDL2 Assets" FontSize="13"
                                                        VerticalAlignment="Center" Margin="0,0,7,0"
                                                        Foreground="{DynamicResource AccentBrush}" />
-                                            <TextBlock Text="从 B 站挑一条" VerticalAlignment="Center" />
+                                            <TextBlock Text="从视频源选片" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
-                                    <Button Style="{StaticResource GhostButton}" Padding="16,9" Margin="0,0,10,0"
+                                    <Button Style="{StaticResource GhostButton}" Padding="16,9" Margin="0,0,10,10"
                                             Command="{Binding AutoMatchLyricsCommand}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="13"
@@ -328,7 +328,7 @@
                                             <TextBlock Text="自动匹配歌词" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
-                                    <Button Style="{StaticResource GhostButton}" Padding="16,9"
+                                    <Button Style="{StaticResource GhostButton}" Padding="16,9" Margin="0,0,10,10"
                                             Command="{Binding ImportSubtitleCommand}"
                                             Visibility="{Binding HasLyricsImporter, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel Orientation="Horizontal">
@@ -340,7 +340,7 @@
                                     </Button>
                                 </WrapPanel>
 
-                                <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Opacity="0.45" Margin="0,18,0,16" />
+                                <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Opacity="0.45" Margin="0,8,0,16" />
 
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -382,18 +382,23 @@
                                     </Border>
                                 </Grid>
 
-                                <!-- 作品选择与关联 -->
+                                <!-- 作品与场景共用同一套列网格，任意窗口宽度下下拉框左右始终严格对齐 -->
                                 <Grid Margin="0,10,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="48" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                                    <TextBlock Grid.Column="0" Text="作品" Style="{StaticResource Caption}" VerticalAlignment="Center" />
-                                    <ComboBox Grid.Column="1" Style="{StaticResource Dropdown}"
-                                              MinWidth="0" MaxWidth="360" HorizontalAlignment="Stretch"
+                                    <!-- 作品选择与关联 -->
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="作品" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                    <ComboBox Grid.Row="0" Grid.Column="1" Style="{StaticResource Dropdown}"
+                                              MinWidth="0" HorizontalAlignment="Stretch"
                                               ItemsSource="{Binding Works}" SelectedItem="{Binding SelectedWork}">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate>
@@ -402,23 +407,17 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <Button Grid.Column="2" Content="关联" Style="{StaticResource PrimaryButton}"
-                                            Margin="10,0,0,0" Command="{Binding LinkWorkCommand}" />
-                                    <Button Grid.Column="3" Content="解除" Style="{StaticResource GhostButton}"
-                                            Margin="8,0,0,0" Command="{Binding UnlinkWorkCommand}" />
-                                </Grid>
+                                    <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" Margin="10,0,0,0">
+                                        <Button Content="关联" Style="{StaticResource PrimaryButton}"
+                                                Command="{Binding LinkWorkCommand}" />
+                                        <Button Content="解除" Style="{StaticResource GhostButton}"
+                                                Margin="8,0,0,0" Command="{Binding UnlinkWorkCommand}" />
+                                    </StackPanel>
 
-                                <!-- 场景选择与手动切换 -->
-                                <Grid Margin="0,10,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="48" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <TextBlock Grid.Column="0" Text="场景" Style="{StaticResource Caption}" VerticalAlignment="Center" />
-                                    <ComboBox Grid.Column="1" Style="{StaticResource Dropdown}"
-                                              MinWidth="0" MaxWidth="360" HorizontalAlignment="Stretch"
+                                    <!-- 场景选择与手动切换 -->
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="场景" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                    <ComboBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Dropdown}"
+                                              MinWidth="0" HorizontalAlignment="Stretch"
                                               IsEnabled="{Binding HasWorkScenes}"
                                               ItemsSource="{Binding WorkScenes}" SelectedItem="{Binding SelectedScene}">
                                         <ComboBox.ItemTemplate>
@@ -428,14 +427,11 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <Button Grid.Column="2" Content="切换场景" Style="{StaticResource GhostButton}"
-                                            Margin="10,0,0,0" IsEnabled="{Binding HasWorkScenes}"
+                                    <Button Grid.Row="2" Grid.Column="2" Content="切换场景" Style="{StaticResource GhostButton}"
+                                            Margin="10,0,0,0" HorizontalAlignment="Stretch"
+                                            IsEnabled="{Binding HasWorkScenes}"
                                             Command="{Binding ApplySelectedSceneCommand}" />
                                 </Grid>
-
-                                <TextBlock Text="{Binding Feedback}" Style="{StaticResource Caption}"
-                                           Foreground="{DynamicResource AccentBrush}" Margin="0,12,0,0"
-                                           Visibility="{Binding HasFeedback, Converter={StaticResource BoolToVisibility}}" />
                             </StackPanel>
                         </Grid>
                     </Border>

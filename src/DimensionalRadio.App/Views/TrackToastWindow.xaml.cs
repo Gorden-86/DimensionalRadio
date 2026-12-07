@@ -7,6 +7,8 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using DimensionalRadio.App.ViewModels;
+using DimensionalRadio.Core.Storage;
+using DimensionalRadio.Core.Wallpaper;
 
 namespace DimensionalRadio.App.Views;
 
@@ -64,7 +66,12 @@ public partial class TrackToastWindow : Window
     private double _phaseElapsed;
     private double _settleTarget;
     private double _durationSeconds = 4.0;
+    private TrackToastPosition _position = TrackToastPosition.TopCenter;
+    private TrackToastHoverMode _hoverMode = TrackToastHoverMode.ShowControls;
+    private int _monitorIndex;
+    private double _hiddenOffsetY = -16;
     private bool _avoidTopConsole;
+    private bool _avoidBottomConsole;
     private bool _hovered;
     private bool _isPlaying = true;
     private DateTime _lastTickUtc;
@@ -109,13 +116,29 @@ public partial class TrackToastWindow : Window
     }
 
     /// <summary>切歌时展示或原地续命更新通知。</summary>
-    public void ShowTrack(string title, string artist, string? badgeText, byte[]? artworkBytes, Color accent, double durationSeconds, bool avoidTopConsole = false, bool isPlaying = true)
+    public void ShowTrack(
+        string title,
+        string artist,
+        string? badgeText,
+        byte[]? artworkBytes,
+        Color accent,
+        double durationSeconds,
+        bool avoidTopConsole = false,
+        bool isPlaying = true,
+        TrackToastPosition position = TrackToastPosition.TopCenter,
+        TrackToastHoverMode hoverMode = TrackToastHoverMode.ShowControls,
+        int monitorIndex = 0,
+        bool avoidBottomConsole = false)
     {
         _durationSeconds = Math.Clamp(durationSeconds, 1.5, 15.0);
         _avoidTopConsole = avoidTopConsole;
+        _avoidBottomConsole = avoidBottomConsole;
+        _position = position;
+        _hoverMode = hoverMode;
+        _monitorIndex = monitorIndex;
         ApplyVisualContent(title, artist, badgeText, artworkBytes, accent, isPlaying);
 
-        AnchorTopCenter();
+        AnchorToScreen(position, monitorIndex);
         _lastTickUtc = DateTime.UtcNow;
 
         if (!IsVisible || _phase == ToastPhase.Hidden)
@@ -131,7 +154,7 @@ public partial class TrackToastWindow : Window
             ControlsSlide.Y = 6;
             ControlsPanel.IsHitTestVisible = false;
 
-            ApplyGeometry(CollapsedWidth, CollapsedHeight, CollapsedRadius, -16, 0);
+            ApplyGeometry(CollapsedWidth, CollapsedHeight, CollapsedRadius, _hiddenOffsetY, 0);
             InnerContent.Opacity = 0;
             ProgressRing.Opacity = 0;
             ProgressRing.StrokeDashOffset = PerimeterDashUnits;
@@ -175,7 +198,7 @@ public partial class TrackToastWindow : Window
         if (_avoidTopConsole != avoidTopConsole)
         {
             _avoidTopConsole = avoidTopConsole;
-            AnchorTopCenter();
+            AnchorToScreen(_position, _monitorIndex);
         }
         ApplyVisualContent(title, artist, badgeText, artworkBytes, accent, isPlaying);
     }
@@ -227,11 +250,52 @@ public partial class TrackToastWindow : Window
         PlayPauseIcon.Margin = _isPlaying ? new Thickness(0) : new Thickness(2, 0, 0, 0);
     }
 
-    private void AnchorTopCenter()
+    private void AnchorToScreen(TrackToastPosition position, int monitorIndex)
     {
-        var area = SystemParameters.WorkArea;
-        Left = Math.Round(area.Left + (area.Width - Width) / 2.0);
-        Top = Math.Round(area.Top + (_avoidTopConsole ? 34.0 : 4.0));
+        var area = ResolveMonitorWorkAreaDip(monitorIndex);
+        // 窗口外层 Grid 已自带四周阴影留白（左右 24 / 上 14 / 下 26），直接贴齐工作区边缘即有舒适视觉边距。
+        var isBottom = position is TrackToastPosition.BottomLeft or TrackToastPosition.BottomCenter or TrackToastPosition.BottomRight;
+        _hiddenOffsetY = isBottom ? 16.0 : -16.0;
+
+        IslandHost.VerticalAlignment = isBottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        IslandHost.HorizontalAlignment = position switch
+        {
+            TrackToastPosition.TopLeft or TrackToastPosition.BottomLeft => HorizontalAlignment.Left,
+            TrackToastPosition.TopRight or TrackToastPosition.BottomRight => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Center
+        };
+
+        Left = position switch
+        {
+            TrackToastPosition.TopLeft or TrackToastPosition.BottomLeft => Math.Round(area.Left),
+            TrackToastPosition.TopRight or TrackToastPosition.BottomRight => Math.Round(area.Right - Width),
+            _ => Math.Round(area.Left + (area.Width - Width) / 2.0)
+        };
+
+        Top = position switch
+        {
+            TrackToastPosition.BottomLeft or TrackToastPosition.BottomRight => Math.Round(area.Bottom - Height),
+            TrackToastPosition.BottomCenter => Math.Round(area.Bottom - Height - (_avoidBottomConsole && monitorIndex == 0 ? 22.0 : 0.0)),
+            TrackToastPosition.TopLeft or TrackToastPosition.TopRight => Math.Round(area.Top + 4.0),
+            _ => Math.Round(area.Top + (_avoidTopConsole && monitorIndex == 0 ? 34.0 : 4.0))
+        };
+    }
+
+    private Rect ResolveMonitorWorkAreaDip(int monitorIndex)
+    {
+        if (monitorIndex <= 0) return SystemParameters.WorkArea;
+
+        var monitor = Monitors.Of(monitorIndex);
+        if (monitor.Index == 0) return SystemParameters.WorkArea;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+        var scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+        var left = monitor.Left / scaleX;
+        var top = monitor.Top / scaleY;
+        var width = monitor.Width / scaleX;
+        var height = Math.Max(120, monitor.Height / scaleY - 40.0);
+        return new Rect(left, top, width, height);
     }
 
     private void CaptureAnimStart()
@@ -348,7 +412,7 @@ public partial class TrackToastWindow : Window
                 var w = Lerp(_animStartW, CollapsedWidth, ease);
                 var h = Lerp(_animStartH, CollapsedHeight, ease);
                 var r = Lerp(_animStartR, CollapsedRadius, ease);
-                var y = Lerp(_animStartY, -16, ease);
+                var y = Lerp(_animStartY, _hiddenOffsetY, ease);
                 var op = Math.Clamp(1.0 - Math.Max(0, (t - 0.35) / 0.65), 0.0, 1.0);
                 ApplyGeometry(w, h, r, y, op);
 
@@ -374,14 +438,16 @@ public partial class TrackToastWindow : Window
     private void OnMouseEnter(object sender, MouseEventArgs e)
     {
         _hovered = true;
-        AnimateHoverMode(showControls: true);
+        if (_hoverMode == TrackToastHoverMode.ShowControls)
+            AnimateHoverMode(showControls: true);
     }
 
     private void OnMouseLeave(object sender, MouseEventArgs e)
     {
         _hovered = false;
         _lastTickUtc = DateTime.UtcNow;
-        AnimateHoverMode(showControls: false);
+        if (_hoverMode == TrackToastHoverMode.ShowControls)
+            AnimateHoverMode(showControls: false);
     }
 
     /// <summary>悬停时丝滑把歌名/歌手淡出并切出播控器，移出后切回歌曲信息。</summary>

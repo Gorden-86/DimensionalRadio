@@ -29,11 +29,13 @@ public partial class VideoPreviewWindow : Window
         }
 
         var settings = runtime.Settings;
+        var quality = new MpvQualityOptions(settings.EnableVsr, settings.EnableRtxHdr, settings.EnableNis);
         _player = new MpvPreviewPlayer(
             MpvLibrary.ResolvePath(),
             settings.PreviewVolume,
             settings.PreviewMuted,
-            speed: 1);
+            speed: 1,
+            quality: quality);
 
         VolumeSlider.Value = settings.PreviewVolume;
         UpdateMuteIcon(settings.PreviewMuted);

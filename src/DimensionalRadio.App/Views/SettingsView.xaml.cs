@@ -7,20 +7,42 @@ using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using DimensionalRadio.App.ViewModels;
+using DimensionalRadio.Core.Storage;
 
 namespace DimensionalRadio.App.Views;
 
 public partial class SettingsView : UserControl
 {
     private static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
+    private static readonly string[] StorageTips =
+    [
+        "视频源下载 720P 并开启 RTX VSR 或 NIS 锐化，体积减半同时保持清晰观感。",
+        "在「插件中心」或「外观」清理长期不用的插件与样式包，释放本地空间。",
+        "开启右侧自动清理策略，3 天未使用的未绑定缓存视频会在启动时自动释放。",
+        "分享场景给同好时优先使用 DR1 口令，无需附带大体积本地视频文件。"
+    ];
+
+    private readonly DispatcherTimer _tipTimer;
+    private int _tipIndex;
     private SettingsViewModel? _boundVm;
+
+    private bool _isDraggingToastPill;
+    private Point _toastDragOffset;
+    private TrackToastPosition _toastPosBeforeDrag;
 
     public SettingsView()
     {
         InitializeComponent();
+        _tipTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        _tipTimer.Tick += (_, _) => AdvanceStorageTip(animate: true);
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
-        Unloaded += (_, _) => Unhook();
+        PreviewKeyDown += OnViewPreviewKeyDown;
+        Unloaded += (_, _) =>
+        {
+            _tipTimer.Stop();
+            Unhook();
+        };
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -33,6 +55,10 @@ public partial class SettingsView : UserControl
 
         // 点开设置页自动静默检查更新，有新版本时点亮「关于」与版本号旁的小红点。
         if (_boundVm is not null) _ = _boundVm.CheckUpdateSilentlyOnEnterAsync();
+
+        ApplyStorageTip(_tipIndex, animate: false);
+        SyncStorageTipTimer();
+        PositionToastPreviewPill(animate: false);
 
         // 从插件中心或正在播放页跳过来时，FocusPlugin 发生在视图加载之前，这里补上整页上浮与右侧滑入动画。
         if (_boundVm is { ShowPluginsTab: true })
@@ -71,6 +97,13 @@ public partial class SettingsView : UserControl
             case nameof(SettingsViewModel.ShowAppearanceTab) when _boundVm.ShowAppearanceTab:
                 FadeSlideUp(AppearanceTabRoot, AppearanceTabSlide);
                 break;
+            case nameof(SettingsViewModel.ShowNotificationTab) when _boundVm.ShowNotificationTab:
+                FadeSlideUp(NotificationTabRoot, NotificationTabSlide);
+                PositionToastPreviewPill(animate: false);
+                break;
+            case nameof(SettingsViewModel.TrackToastPosition):
+                if (!_isDraggingToastPill) PositionToastPreviewPill(animate: true);
+                break;
             case nameof(SettingsViewModel.ShowPluginsTab) when _boundVm.ShowPluginsTab:
                 FadeSlideUp(PluginsTabRoot, PluginsTabSlide);
                 SlideInFromRight(PluginDetailCard, PluginDetailSlide);
@@ -78,9 +111,13 @@ public partial class SettingsView : UserControl
             case nameof(SettingsViewModel.ShowHotkeysTab) when _boundVm.ShowHotkeysTab:
                 FadeSlideUp(HotkeysTabRoot, HotkeysTabSlide);
                 break;
-            case nameof(SettingsViewModel.ShowStorageTab) when _boundVm.ShowStorageTab:
-                FadeSlideUp(StorageTabRoot, StorageTabSlide);
-                AnimateStorageRing();
+            case nameof(SettingsViewModel.ShowStorageTab):
+                SyncStorageTipTimer();
+                if (_boundVm.ShowStorageTab)
+                {
+                    FadeSlideUp(StorageTabRoot, StorageTabSlide);
+                    AnimateStorageRing();
+                }
                 break;
             case nameof(SettingsViewModel.StorageRingSegments) when _boundVm.ShowStorageTab:
                 AnimateStorageRing();
@@ -255,5 +292,190 @@ public partial class SettingsView : UserControl
             }
             current = VisualTreeHelper.GetParent(current);
         }
+    }
+
+    private void OnStorageTipClicked(object sender, MouseButtonEventArgs e)
+    {
+        AdvanceStorageTip(animate: true);
+        if (_tipTimer.IsEnabled)
+        {
+            _tipTimer.Stop();
+            _tipTimer.Start();
+        }
+    }
+
+    private void SyncStorageTipTimer()
+    {
+        if (IsLoaded && _boundVm is { ShowStorageTab: true })
+            _tipTimer.Start();
+        else
+            _tipTimer.Stop();
+    }
+
+    private void AdvanceStorageTip(bool animate)
+    {
+        _tipIndex = (_tipIndex + 1) % StorageTips.Length;
+        ApplyStorageTip(_tipIndex, animate);
+    }
+
+    private void ApplyStorageTip(int index, bool animate)
+    {
+        if (StorageTipText is null || StorageTipSlide is null) return;
+
+        StorageTipText.Text = StorageTips[index];
+
+        var accent = TryFindResource("AccentBrush") as Brush ?? Brushes.CornflowerBlue;
+        var border = TryFindResource("BorderBrush") as Brush ?? Brushes.Gray;
+        Border[] dots = [TipDot0, TipDot1, TipDot2, TipDot3];
+        for (var i = 0; i < dots.Length; i++)
+        {
+            dots[i].Width = i == index ? 14 : 5;
+            dots[i].Background = i == index ? accent : border;
+        }
+
+        if (!animate) return;
+
+        var duration = TimeSpan.FromMilliseconds(220);
+        StorageTipText.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, duration) { EasingFunction = EaseOut });
+        StorageTipSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(6, 0, duration) { EasingFunction = EaseOut });
+    }
+
+    private static (double X, double Y) GetToastPillAnchor(TrackToastPosition position) => position switch
+    {
+        TrackToastPosition.TopLeft => (12, 12),
+        TrackToastPosition.TopCenter => (140, 12),
+        TrackToastPosition.TopRight => (268, 12),
+        TrackToastPosition.BottomLeft => (12, 162),
+        TrackToastPosition.BottomCenter => (140, 162),
+        TrackToastPosition.BottomRight => (268, 162),
+        _ => (140, 12)
+    };
+
+    private static readonly TrackToastPosition[] AllToastPositions =
+    [
+        TrackToastPosition.TopLeft,
+        TrackToastPosition.TopCenter,
+        TrackToastPosition.TopRight,
+        TrackToastPosition.BottomLeft,
+        TrackToastPosition.BottomCenter,
+        TrackToastPosition.BottomRight
+    ];
+
+    private void PositionToastPreviewPill(bool animate)
+    {
+        if (_boundVm is null || ToastPreviewSlide is null) return;
+        var (x, y) = GetToastPillAnchor(_boundVm.TrackToastPosition);
+
+        if (!animate)
+        {
+            ToastPreviewSlide.BeginAnimation(TranslateTransform.XProperty, null);
+            ToastPreviewSlide.BeginAnimation(TranslateTransform.YProperty, null);
+            ToastPreviewSlide.X = x;
+            ToastPreviewSlide.Y = y;
+            return;
+        }
+
+        var duration = TimeSpan.FromMilliseconds(220);
+        ToastPreviewSlide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(x, duration) { EasingFunction = EaseOut });
+        ToastPreviewSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(y, duration) { EasingFunction = EaseOut });
+    }
+
+    private void OnToastPillMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_boundVm is null) return;
+
+        ToastPreviewSlide.BeginAnimation(TranslateTransform.XProperty, null);
+        ToastPreviewSlide.BeginAnimation(TranslateTransform.YProperty, null);
+
+        var pos = e.GetPosition(ToastScreenCanvas);
+        _toastDragOffset = new Point(pos.X - ToastPreviewSlide.X, pos.Y - ToastPreviewSlide.Y);
+        _toastPosBeforeDrag = _boundVm.TrackToastPosition;
+        _isDraggingToastPill = true;
+        ToastPreviewPill.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnToastPillMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isDraggingToastPill || _boundVm is null) return;
+
+        var pos = e.GetPosition(ToastScreenCanvas);
+        var maxX = ToastScreenCanvas.Width - ToastPreviewPill.Width;
+        var maxY = ToastScreenCanvas.Height - ToastPreviewPill.Height;
+        var x = Math.Clamp(pos.X - _toastDragOffset.X, 4, maxX - 4);
+        var y = Math.Clamp(pos.Y - _toastDragOffset.Y, 4, maxY - 4);
+
+        // 靠近任意定位点时自动吸附。
+        var nearest = FindNearestToastPosition(x, y, out var dist);
+        if (dist <= 36)
+        {
+            var anchor = GetToastPillAnchor(nearest);
+            ToastPreviewSlide.X = anchor.X;
+            ToastPreviewSlide.Y = anchor.Y;
+            if (_boundVm.TrackToastPosition != nearest) _boundVm.TrackToastPosition = nearest;
+        }
+        else
+        {
+            ToastPreviewSlide.X = x;
+            ToastPreviewSlide.Y = y;
+        }
+    }
+
+    private void OnToastPillMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_isDraggingToastPill) return;
+        FinishToastPillDrag(cancel: false);
+        e.Handled = true;
+    }
+
+    private void OnToastPillLostCapture(object sender, MouseEventArgs e)
+    {
+        if (!_isDraggingToastPill) return;
+        FinishToastPillDrag(cancel: false);
+    }
+
+    private void OnViewPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _isDraggingToastPill)
+        {
+            FinishToastPillDrag(cancel: true);
+            e.Handled = true;
+        }
+    }
+
+    private void FinishToastPillDrag(bool cancel)
+    {
+        _isDraggingToastPill = false;
+        if (ToastPreviewPill.IsMouseCaptured) ToastPreviewPill.ReleaseMouseCapture();
+        if (_boundVm is null) return;
+
+        if (cancel)
+        {
+            _boundVm.TrackToastPosition = _toastPosBeforeDrag;
+        }
+        else
+        {
+            var nearest = FindNearestToastPosition(ToastPreviewSlide.X, ToastPreviewSlide.Y, out _);
+            _boundVm.TrackToastPosition = nearest;
+        }
+
+        PositionToastPreviewPill(animate: true);
+    }
+
+    private static TrackToastPosition FindNearestToastPosition(double x, double y, out double bestDist)
+    {
+        var best = TrackToastPosition.TopCenter;
+        bestDist = double.MaxValue;
+        foreach (var candidate in AllToastPositions)
+        {
+            var (ax, ay) = GetToastPillAnchor(candidate);
+            var d = double.Hypot(x - ax, y - ay);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = candidate;
+            }
+        }
+        return best;
     }
 }

@@ -4,6 +4,24 @@ using DimensionalRadio.Core.Plugins;
 
 namespace DimensionalRadio.Core.Storage;
 
+/// <summary>切歌通知的屏幕停靠位置（6 个锚点）。</summary>
+public enum TrackToastPosition
+{
+    TopCenter,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomCenter,
+    BottomRight
+}
+
+/// <summary>鼠标悬停在切歌通知上时的交互行为。</summary>
+public enum TrackToastHoverMode
+{
+    ShowControls,
+    PauseOnly
+}
+
 /// <summary>
 /// 用户设置。只放真正会影响行为的项，不做"设了也没反应"的开关。
 /// </summary>
@@ -66,6 +84,15 @@ public sealed class RadioSettings
     /// <summary>切歌通知停留时长（秒），外围描边画完一圈的时间即为此值。</summary>
     public double TrackToastDurationSeconds { get; set; } = 4.0;
 
+    /// <summary>切歌通知显示位置，默认屏幕顶部居中。</summary>
+    public TrackToastPosition TrackToastPosition { get; set; } = TrackToastPosition.TopCenter;
+
+    /// <summary>鼠标悬停在切歌通知上时：切换为播控按钮，或仅暂停倒计时画圈。</summary>
+    public TrackToastHoverMode TrackToastHoverMode { get; set; } = TrackToastHoverMode.ShowControls;
+
+    /// <summary>切歌通知显示的显示器编号列表（0 为主屏，空列表默认仅主屏；支持多选同时显示）。</summary>
+    public List<int> TrackToastMonitors { get; set; } = [];
+
     /// <summary>检测到全屏游戏或视频时是否仍弹出切歌通知。</summary>
     public bool TrackToastShowInFullscreen { get; set; } = false;
 
@@ -93,6 +120,7 @@ public sealed class RadioSettings
         var copy = (RadioSettings)MemberwiseClone();
         copy.PluginValues = new Dictionary<string, string>(PluginValues, StringComparer.OrdinalIgnoreCase);
         copy.Hotkeys = new Dictionary<string, string>(Hotkeys, StringComparer.OrdinalIgnoreCase);
+        copy.TrackToastMonitors = [.. TrackToastMonitors];
         return copy;
     }
 

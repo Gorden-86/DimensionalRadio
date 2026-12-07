@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
@@ -20,6 +21,21 @@ namespace DimensionalRadio.App.ViewModels;
 
 /// <summary>界面上的一条线路选项。</summary>
 public sealed record MirrorOption(PluginMirror Value, string Label);
+public sealed record TrackToastHoverModeOption(TrackToastHoverMode Value, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>通知页多选显示器的单条勾选项。</summary>
+public partial class ToastMonitorOption(int index, string label, bool isSelected, Action? onChanged = null) : ObservableObject
+{
+    public int Index { get; } = index;
+    public string Label { get; } = label;
+
+    [ObservableProperty] private bool _isSelected = isSelected;
+
+    partial void OnIsSelectedChanged(bool value) => onChanged?.Invoke();
+}
 
 /// <summary>设置页全局搜索命中项。</summary>
 public sealed record SettingsSearchEntry(
@@ -193,14 +209,52 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     /// <summary>检测到前台全屏应用或游戏时自动暂停壁纸。</summary>
     [ObservableProperty] private bool _pauseOnFullscreen = true;
 
-    /// <summary>切歌灵动岛通知开关、停留时长与全屏显示。</summary>
+    /// <summary>切歌灵动岛通知开关、位置、悬停行为、停留时长、多屏与全屏显示。</summary>
     [ObservableProperty] private bool _trackToastEnabled = true;
     [ObservableProperty] private double _trackToastDurationSeconds = 4.0;
+    [ObservableProperty] private TrackToastPosition _trackToastPosition = TrackToastPosition.TopCenter;
+    [ObservableProperty] private TrackToastHoverModeOption _selectedTrackToastHoverMode = new(TrackToastHoverMode.ShowControls, "切换为播控按钮");
     [ObservableProperty] private bool _trackToastShowInFullscreen;
+    [ObservableProperty] private ObservableCollection<ToastMonitorOption> _toastMonitors = [];
     [ObservableProperty] private bool _ignoreBrowserSmtc = true;
     [ObservableProperty] private bool _telemetryEnabled = true;
 
     public IReadOnlyList<double> TrackToastDurations { get; } = [2, 3, 4, 5, 6, 8];
+
+    public IReadOnlyList<TrackToastHoverModeOption> TrackToastHoverModes { get; } =
+    [
+        new(TrackToastHoverMode.ShowControls, "切换为播控按钮"),
+        new(TrackToastHoverMode.PauseOnly, "仅暂停倒计时")
+    ];
+
+    public string TrackToastPositionLabel => TrackToastPosition switch
+    {
+        TrackToastPosition.TopLeft => "左上角",
+        TrackToastPosition.TopCenter => "顶部居中",
+        TrackToastPosition.TopRight => "右上角",
+        TrackToastPosition.BottomLeft => "左下角",
+        TrackToastPosition.BottomCenter => "底部居中",
+        TrackToastPosition.BottomRight => "右下角",
+        _ => "顶部居中"
+    };
+
+    public bool IsToastTopLeft => TrackToastPosition == TrackToastPosition.TopLeft;
+    public bool IsToastTopCenter => TrackToastPosition == TrackToastPosition.TopCenter;
+    public bool IsToastTopRight => TrackToastPosition == TrackToastPosition.TopRight;
+    public bool IsToastBottomLeft => TrackToastPosition == TrackToastPosition.BottomLeft;
+    public bool IsToastBottomCenter => TrackToastPosition == TrackToastPosition.BottomCenter;
+    public bool IsToastBottomRight => TrackToastPosition == TrackToastPosition.BottomRight;
+
+    [RelayCommand]
+    private void SelectToastPosition(TrackToastPosition position) => TrackToastPosition = position;
+
+    [RelayCommand]
+    private void PreviewTrackToast()
+    {
+        // 立刻把当前页面上的通知配置落盘，再按最新设置弹出真实预览。
+        Persist();
+        (Application.Current?.MainWindow?.DataContext as MainViewModel)?.PreviewTrackToast();
+    }
 
     /// <summary>全局快捷键总开关。</summary>
     [ObservableProperty] private bool _hotkeysEnabled = true;
@@ -472,6 +526,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     // 设置页顶部分区导航：常规 / 外观 / 插件 / 快捷键 / 空间 / 关于
     [ObservableProperty] private bool _showGeneralTab = true;
     [ObservableProperty] private bool _showAppearanceTab;
+    [ObservableProperty] private bool _showNotificationTab;
     [ObservableProperty] private bool _showPluginsTab;
     [ObservableProperty] private bool _showHotkeysTab;
     [ObservableProperty] private bool _showStorageTab;
@@ -495,6 +550,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     {
         ShowGeneralTab = true;
         ShowAppearanceTab = false;
+        ShowNotificationTab = false;
         ShowPluginsTab = false;
         ShowHotkeysTab = false;
         ShowStorageTab = false;
@@ -506,6 +562,19 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     {
         ShowGeneralTab = false;
         ShowAppearanceTab = true;
+        ShowNotificationTab = false;
+        ShowPluginsTab = false;
+        ShowHotkeysTab = false;
+        ShowStorageTab = false;
+        ShowAboutTab = false;
+    }
+
+    [RelayCommand]
+    private void SelectNotification()
+    {
+        ShowGeneralTab = false;
+        ShowAppearanceTab = false;
+        ShowNotificationTab = true;
         ShowPluginsTab = false;
         ShowHotkeysTab = false;
         ShowStorageTab = false;
@@ -517,6 +586,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     {
         ShowGeneralTab = false;
         ShowAppearanceTab = false;
+        ShowNotificationTab = false;
         ShowPluginsTab = true;
         ShowHotkeysTab = false;
         ShowStorageTab = false;
@@ -528,6 +598,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     {
         ShowGeneralTab = false;
         ShowAppearanceTab = false;
+        ShowNotificationTab = false;
         ShowPluginsTab = false;
         ShowHotkeysTab = true;
         ShowStorageTab = false;
@@ -539,6 +610,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     {
         ShowGeneralTab = false;
         ShowAppearanceTab = false;
+        ShowNotificationTab = false;
         ShowPluginsTab = false;
         ShowHotkeysTab = false;
         ShowStorageTab = true;
@@ -551,6 +623,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     {
         ShowGeneralTab = false;
         ShowAppearanceTab = false;
+        ShowNotificationTab = false;
         ShowPluginsTab = false;
         ShowHotkeysTab = false;
         ShowStorageTab = false;
@@ -743,7 +816,11 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
         settings.PauseOnFullscreen = PauseOnFullscreen;
         settings.TrackToastEnabled = TrackToastEnabled;
         settings.TrackToastDurationSeconds = TrackToastDurationSeconds;
+        settings.TrackToastPosition = TrackToastPosition;
+        settings.TrackToastHoverMode = SelectedTrackToastHoverMode?.Value ?? TrackToastHoverMode.ShowControls;
         settings.TrackToastShowInFullscreen = TrackToastShowInFullscreen;
+        var selectedMonitors = ToastMonitors.Where(m => m.IsSelected).Select(m => m.Index).ToList();
+        settings.TrackToastMonitors = selectedMonitors.Count > 0 ? selectedMonitors : [0];
         settings.IgnoreBrowserSmtc = IgnoreBrowserSmtc;
         settings.TelemetryEnabled = TelemetryEnabled;
         settings.HotkeysEnabled = HotkeysEnabled;
@@ -808,7 +885,17 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
         TrackToastDurationSeconds = TrackToastDurations.Contains(settings.TrackToastDurationSeconds)
             ? settings.TrackToastDurationSeconds
             : 4.0;
+        TrackToastPosition = settings.TrackToastPosition;
+        SelectedTrackToastHoverMode = TrackToastHoverModes.FirstOrDefault(m => m.Value == settings.TrackToastHoverMode)
+            ?? TrackToastHoverModes[0];
         TrackToastShowInFullscreen = settings.TrackToastShowInFullscreen;
+
+        var configuredMonitors = settings.TrackToastMonitors.Count > 0
+            ? settings.TrackToastMonitors.ToHashSet()
+            : [0];
+        ToastMonitors = new ObservableCollection<ToastMonitorOption>(
+            WallpaperMonitors.Select(m => new ToastMonitorOption(
+                m.Index, m.Label, configuredMonitors.Contains(m.Index), OnToastMonitorToggled)));
         IgnoreBrowserSmtc = settings.IgnoreBrowserSmtc;
         TelemetryEnabled = settings.TelemetryEnabled;
         HotkeysEnabled = settings.HotkeysEnabled;
@@ -1052,9 +1139,19 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
         ScheduleSave();
     }
 
-    partial void OnEnableVsrChanged(bool value) => ScheduleSave();
+    partial void OnEnableVsrChanged(bool value)
+    {
+        if (!_suppress && value && EnableNis) EnableNis = false;
+        ScheduleSave();
+    }
+
     partial void OnEnableRtxHdrChanged(bool value) => ScheduleSave();
-    partial void OnEnableNisChanged(bool value) => ScheduleSave();
+
+    partial void OnEnableNisChanged(bool value)
+    {
+        if (!_suppress && value && EnableVsr) EnableVsr = false;
+        ScheduleSave();
+    }
     partial void OnWallpaperMonitorChanged(int value) => ScheduleSave();
     partial void OnWallpaperMonitorsChanged(IReadOnlyList<MonitorBounds> value) =>
         OnPropertyChanged(nameof(HasMultipleMonitors));
@@ -1069,7 +1166,31 @@ partial void OnTaskbarCoverChanged(bool value)
 
 partial void OnTrackToastEnabledChanged(bool value) => ScheduleSave();
 partial void OnTrackToastDurationSecondsChanged(double value) => ScheduleSave();
+partial void OnTrackToastPositionChanged(TrackToastPosition value)
+{
+    OnPropertyChanged(nameof(TrackToastPositionLabel));
+    OnPropertyChanged(nameof(IsToastTopLeft));
+    OnPropertyChanged(nameof(IsToastTopCenter));
+    OnPropertyChanged(nameof(IsToastTopRight));
+    OnPropertyChanged(nameof(IsToastBottomLeft));
+    OnPropertyChanged(nameof(IsToastBottomCenter));
+    OnPropertyChanged(nameof(IsToastBottomRight));
+    ScheduleSave();
+}
+partial void OnSelectedTrackToastHoverModeChanged(TrackToastHoverModeOption value) => ScheduleSave();
 partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
+
+private void OnToastMonitorToggled()
+{
+    if (_suppress) return;
+    // 至少保留一块显示器被选中，若全部取消则自动勾选主屏。
+    if (ToastMonitors.All(m => !m.IsSelected) && ToastMonitors.Count > 0)
+    {
+        ToastMonitors[0].IsSelected = true;
+        return;
+    }
+    ScheduleSave();
+}
     partial void OnIgnoreBrowserSmtcChanged(bool value) => ScheduleSave();
     partial void OnTelemetryEnabledChanged(bool value) => ScheduleSave();
     partial void OnPauseOnFullscreenChanged(bool value) => ScheduleSave();
@@ -1289,9 +1410,9 @@ partial void OnTrackToastShowInFullscreenChanged(bool value) => ScheduleSave();
             new("配色方案与样式包", "外观", "切换内置配色、样式包背景图与自定义导航图标，桌面组件同步生效", "主题 皮肤 颜色 深色 浅色 外观 图标 背景", SelectAppearance),
             new("强调色跟随音乐封面主色", "外观 · 动态配色", "程序强调色随当前播放歌曲封面主色自动变化", "封面 颜色 主题 强调色 动态 跟随", SelectAppearance),
             new("正在播放页频谱跟随封面主色", "外观 · 动态配色", "正在播放页底部实时频谱按歌曲封面主色着彩", "频谱 封面 颜色 正在播放", SelectAppearance),
-            new("开机自动启动", "常规 · 系统与通知", "随 Windows 登录自动启动", "自启 startup", SelectGeneral),
-            new("任务栏缩略图显示封面", "常规 · 系统与通知", "鼠标悬停任务栏图标时显示专辑封面", "封面 缩略图 taskbar", SelectGeneral),
-            new("切歌通知", "常规 · 系统与通知", "切歌时在屏幕顶部弹出灵动岛气泡，可调停留时长与全屏显示", "灵动岛 气泡 toast 通知 动画", SelectGeneral),
+            new("开机自动启动", "常规 · 系统", "随 Windows 登录自动启动", "自启 startup", SelectGeneral),
+            new("任务栏缩略图显示封面", "常规 · 系统", "鼠标悬停任务栏图标时显示专辑封面", "封面 缩略图 taskbar", SelectGeneral),
+            new("切歌通知与位置预览", "通知", "设置通知位置、悬停行为、停留时长、多显示器与即时预览", "灵动岛 气泡 toast 通知 动画 位置 悬停 多屏 预览", SelectNotification),
             new("壁纸播放与画质增强", "常规 · 壁纸", "硬件解码、RTX 视频超分、RTX Video HDR、循环与全屏自动暂停", "mpv libmpv rtx vsr hdr 1080p 全屏 暂停 静音 音量", SelectGeneral),
             new("跟播与曲目识别", "常规 · 跟播与识别", "自动跟播、忽略浏览器 SMTC、匹配灵敏度与切歌过渡", "smtc 识别 阈值 灵敏度 浏览器 chrome edge firefox", SelectGeneral),
             new("仓库线路", "常规 · 网络", "切换插件与版本更新的仓库加速线路", "代理 镜像 github mirror 线路 加速", SelectGeneral),

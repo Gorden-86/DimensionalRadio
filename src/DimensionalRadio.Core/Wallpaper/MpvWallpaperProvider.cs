@@ -153,40 +153,7 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
         // 而 WorkerW 根本不配合，画面永远出不来。flip-model 直接把表面提交给 DWM，子窗口也能显示。
         SetOption(mpv, "d3d11-flip", "yes");
 
-        if (_quality.EnableVsr || _quality.EnableRtxHdr)
-        {
-            var vppArgs = new List<string>();
-            if (_quality.EnableVsr)
-            {
-                vppArgs.Add("scaling-mode=nvidia");
-                vppArgs.Add("scale=2.0");
-            }
-            if (_quality.EnableRtxHdr)
-            {
-                SetOption(mpv, "target-colorspace-hint", "yes");
-                vppArgs.Add("nvidia-true-hdr");
-            }
-
-            var filter = $"d3d11vpp={string.Join(':', vppArgs)}";
-            SetOption(mpv, "vf", filter);
-            RadioLog.Info($"libmpv：已配置画质滤镜 vf={filter}");
-        }
-        else if (_quality.EnableNis)
-        {
-            // NIS 是 MIT shader，非 RTX 卡也能用；优先读用户目录自定义文件，否则用主程序自带。
-            var userShader = Path.Combine(AppPaths.Root, "shaders", "NVScaler.glsl");
-            var builtinShader = Path.Combine(AppContext.BaseDirectory, "Assets", "shaders", "NVScaler.glsl");
-            var shader = File.Exists(userShader) ? userShader : builtinShader;
-            if (File.Exists(shader))
-            {
-                SetOption(mpv, "glsl-shader", shader);
-                RadioLog.Info($"libmpv：已启用 NIS 锐化（{shader}）");
-            }
-            else
-            {
-                RadioLog.Warn("没有找到 NVScaler.glsl，跳过 NIS 锐化");
-            }
-        }
+        ApplyQualityOptions(mpv, _quality, "壁纸");
 
         if (!mpv.Initialize()) return false;
 
@@ -196,6 +163,45 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
         RadioLog.Info($"libmpv：wid={mpv.GetPropertyString("wid") ?? "无"} vo={mpv.GetPropertyString("current-vo") ?? "(未初始化)"} gpu={mpv.GetPropertyString("gpu-context") ?? "无"} flip={mpv.GetPropertyString("d3d11-flip") ?? "无"} hwdec={mpv.GetPropertyString("hwdec-current") ?? "无"} loadfile={loaded} 日志={logFile}");
 
         return loaded;
+    }
+
+    /// <summary>壁纸与预览播放器共用同一套画质增强配置（RTX VSR / RTX HDR / NIS 锐化）。</summary>
+    internal static void ApplyQualityOptions(MpvInterop mpv, MpvQualityOptions quality, string targetLabel)
+    {
+        if (quality.EnableVsr || quality.EnableRtxHdr)
+        {
+            var vppArgs = new List<string>();
+            if (quality.EnableVsr)
+            {
+                vppArgs.Add("scaling-mode=nvidia");
+                vppArgs.Add("scale=2.0");
+            }
+            if (quality.EnableRtxHdr)
+            {
+                SetOption(mpv, "target-colorspace-hint", "yes");
+                vppArgs.Add("nvidia-true-hdr");
+            }
+
+            var filter = $"d3d11vpp={string.Join(':', vppArgs)}";
+            SetOption(mpv, "vf", filter);
+            RadioLog.Info($"libmpv({targetLabel})：已配置画质滤镜 vf={filter}");
+        }
+        if (quality.EnableNis && !quality.EnableVsr)
+        {
+            // NIS 是 MIT shader，非 RTX 卡也能用；与 RTX VSR 互斥，不与 SDR 转 HDR 冲突。
+            var userShader = Path.Combine(AppPaths.Root, "shaders", "NVScaler.glsl");
+            var builtinShader = Path.Combine(AppContext.BaseDirectory, "Assets", "shaders", "NVScaler.glsl");
+            var shader = File.Exists(userShader) ? userShader : builtinShader;
+            if (File.Exists(shader))
+            {
+                SetOption(mpv, "glsl-shader", shader);
+                RadioLog.Info($"libmpv({targetLabel})：已启用 NIS 锐化（{shader}）");
+            }
+            else
+            {
+                RadioLog.Warn($"libmpv({targetLabel})：没有找到 NVScaler.glsl，跳过 NIS 锐化");
+            }
+        }
     }
 
     public Task SetPlayingAsync(bool playing, CancellationToken cancellationToken = default)
