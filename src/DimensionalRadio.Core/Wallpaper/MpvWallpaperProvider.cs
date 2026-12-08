@@ -1,15 +1,19 @@
 namespace DimensionalRadio.Core.Wallpaper;
 
-/// <summary>画质增强开关。RTX/Intel VSR 走 D3D11 硬件滤镜，NIS 走着色器，去色带走 mpv 内置 deband。</summary>
+/// <summary>画质增强开关。RTX/Intel VSR 走 D3D11 硬件滤镜，AMD FSR / Anime4K / NIS 走着色器，去色带走 mpv 内置 deband。</summary>
 public sealed record MpvQualityOptions(
     bool EnableVsr,
     bool EnableRtxHdr,
     bool EnableNis,
     bool EnableIntelVsr = false,
-    bool EnableDeband = false)
+    bool EnableDeband = false,
+    bool EnableFsr = false,
+    bool EnableAnime4K = false)
 {
     public static MpvQualityOptions FromSettings(Storage.RadioSettings settings) =>
-        new(settings.EnableVsr, settings.EnableRtxHdr, settings.EnableNis, settings.EnableIntelVsr, settings.EnableDeband);
+        new(settings.EnableVsr, settings.EnableRtxHdr, settings.EnableNis,
+            settings.EnableIntelVsr, settings.EnableDeband,
+            settings.EnableFsr, settings.EnableAnime4K);
 }
 
 /// <summary>
@@ -221,21 +225,54 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
             RadioLog.Info($"libmpv({targetLabel})：已配置画质滤镜 vf={filter}");
         }
 
-        if (quality.EnableNis && !quality.EnableVsr && !quality.EnableIntelVsr)
+        if (!quality.EnableVsr && !quality.EnableIntelVsr)
         {
-            // NIS 是 MIT shader，全显卡可用；与硬件 VSR 互斥，不与 SDR 转 HDR / 去色带冲突。
-            var userShader = Path.Combine(AppPaths.Root, "shaders", "NVScaler.glsl");
-            var builtinShader = Path.Combine(AppContext.BaseDirectory, "Assets", "shaders", "NVScaler.glsl");
-            var shader = File.Exists(userShader) ? userShader : builtinShader;
-            if (File.Exists(shader))
+            if (quality.EnableAnime4K)
             {
-                // libmpv 的 mpv_set_option_string 只认复数 glsl-shaders（单数 glsl-shader 仅 CLI 别名会被跳过）。
-                SetOption(mpv, "glsl-shaders", shader);
-                RadioLog.Info($"libmpv({targetLabel})：已启用 NIS 锐化（{shader}）");
+                var files = new[]
+                {
+                    "Anime4K_Clamp_Highlights.glsl",
+                    "Anime4K_Restore_CNN_M.glsl",
+                    "Anime4K_Upscale_CNN_x2_M.glsl"
+                };
+                var resolved = files.Select(ResolveShaderPath).Where(File.Exists).ToArray();
+                if (resolved.Length > 0)
+                {
+                    // Windows 下 libmpv 的 glsl-shaders 用分号串接多个着色器。
+                    SetOption(mpv, "glsl-shaders", string.Join(';', resolved));
+                    RadioLog.Info($"libmpv({targetLabel})：已启用 Anime4K 动漫超分（{resolved.Length} 阶段着色器）");
+                }
+                else
+                {
+                    RadioLog.Warn($"libmpv({targetLabel})：没有找到 Anime4K 着色器，跳过动漫超分");
+                }
             }
-            else
+            else if (quality.EnableFsr)
             {
-                RadioLog.Warn($"libmpv({targetLabel})：没有找到 NVScaler.glsl，跳过 NIS 锐化");
+                var shader = ResolveShaderPath("FSR.glsl");
+                if (File.Exists(shader))
+                {
+                    SetOption(mpv, "glsl-shaders", shader);
+                    RadioLog.Info($"libmpv({targetLabel})：已启用 AMD FSR 超分（{shader}）");
+                }
+                else
+                {
+                    RadioLog.Warn($"libmpv({targetLabel})：没有找到 FSR.glsl，跳过 AMD FSR 超分");
+                }
+            }
+            else if (quality.EnableNis)
+            {
+                var shader = ResolveShaderPath("NVScaler.glsl");
+                if (File.Exists(shader))
+                {
+                    // libmpv 的 mpv_set_option_string 只认复数 glsl-shaders（单数 glsl-shader 仅 CLI 别名会被跳过）。
+                    SetOption(mpv, "glsl-shaders", shader);
+                    RadioLog.Info($"libmpv({targetLabel})：已启用 NIS 锐化（{shader}）");
+                }
+                else
+                {
+                    RadioLog.Warn($"libmpv({targetLabel})：没有找到 NVScaler.glsl，跳过 NIS 锐化");
+                }
             }
         }
 
@@ -248,6 +285,14 @@ public sealed class MpvWallpaperProvider : IWallpaperProvider
             SetOption(mpv, "deband-grain", "12");
             RadioLog.Info($"libmpv({targetLabel})：已启用画面去色带（deband）");
         }
+    }
+
+    private static string ResolveShaderPath(string fileName)
+    {
+        var userShader = Path.Combine(AppPaths.Root, "shaders", fileName);
+        return File.Exists(userShader)
+            ? userShader
+            : Path.Combine(AppContext.BaseDirectory, "Assets", "shaders", fileName);
     }
 
     public Task SetPlayingAsync(bool playing, CancellationToken cancellationToken = default)

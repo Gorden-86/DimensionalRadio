@@ -149,7 +149,7 @@ internal sealed class MpvInterop : IDisposable
 
     public void Terminate()
     {
-        if (_handle != IntPtr.Zero && !_disposed)
+        if (_handle != IntPtr.Zero)
         {
             _terminate(_handle);
             _handle = IntPtr.Zero;

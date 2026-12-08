@@ -825,6 +825,13 @@ public static partial class WorkPackService
                     {
                         store.UpdateScene(matchedScene with { ResourcePath = resourcePath, ResourceType = type });
                         effectivePath = resourcePath;
+                        // 删掉该场景旧缩略图缓存，保证场景库切到它时立刻按新视频重新抓帧。
+                        try
+                        {
+                            var staleThumb = Path.Combine(AppPaths.ThumbnailDirectory, $"scene-{matchedScene.Id}.jpg");
+                            if (File.Exists(staleThumb)) File.Delete(staleThumb);
+                        }
+                        catch { }
                         if (!missingLocal && overwriteConflicts) scenesOverwritten++;
                     }
                     else if (missingLocal || overwriteConflicts)

@@ -36,6 +36,12 @@ public sealed class RadioSettings
     /// <summary>NVIDIA 驱动层 SDR→HDR，需要 RTX 卡 + HDR10 显示器 + 系统 HDR 已开。</summary>
     public bool EnableRtxHdr { get; set; } = false;
 
+    /// <summary>AMD FidelityFX Super Resolution 1.0 shader（MIT），全显卡可用的空间超分。</summary>
+    public bool EnableFsr { get; set; } = false;
+
+    /// <summary>Anime4K 动漫超分预设（MIT），全显卡可用的动漫线条恢复与 2x 超分。</summary>
+    public bool EnableAnime4K { get; set; } = false;
+
     /// <summary>NIS shader（MIT），非 RTX 卡也能用的放大锐化兜底；默认关闭。</summary>
     public bool EnableNis { get; set; } = false;
 

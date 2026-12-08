@@ -191,9 +191,15 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
 
     [ObservableProperty] private bool _enableVsr;
     [ObservableProperty] private bool _enableIntelVsr;
+    [ObservableProperty] private bool _enableFsr;
+    [ObservableProperty] private bool _enableAnime4K;
     [ObservableProperty] private bool _enableRtxHdr;
     [ObservableProperty] private bool _enableNis;
     [ObservableProperty] private bool _enableDeband;
+
+    public bool SupportsNvidiaVsr => GpuCapabilities.Current.SupportsNvidiaVsr;
+    public bool SupportsNvidiaRtxHdr => GpuCapabilities.Current.SupportsNvidiaRtxHdr;
+    public bool SupportsIntelVsr => GpuCapabilities.Current.SupportsIntelVsr;
     [ObservableProperty] private int _wallpaperMonitor;
     [ObservableProperty] private bool _autoSwitch = true;
     [ObservableProperty] private double _threshold = 0.7;
@@ -590,8 +596,9 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     [ObservableProperty] private string _thresholdText = "70%";
     [ObservableProperty] private bool _canStartMonitoring;
 
-    // 设置页顶部分区导航：常规 / 外观 / 插件 / 快捷键 / 空间 / 关于
+    // 设置页顶部分区导航：常规 / 壁纸 / 外观 / 通知 / 插件 / 快捷键 / 空间 / 关于
     [ObservableProperty] private bool _showGeneralTab = true;
+    [ObservableProperty] private bool _showWallpaperTab;
     [ObservableProperty] private bool _showAppearanceTab;
     [ObservableProperty] private bool _showNotificationTab;
     [ObservableProperty] private bool _showPluginsTab;
@@ -616,6 +623,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     private void SelectGeneral()
     {
         ShowGeneralTab = true;
+        ShowWallpaperTab = false;
         ShowAppearanceTab = false;
         ShowNotificationTab = false;
         ShowPluginsTab = false;
@@ -625,9 +633,62 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     }
 
     [RelayCommand]
+    private void SelectWallpaper()
+    {
+        ShowGeneralTab = false;
+        ShowWallpaperTab = true;
+        ShowAppearanceTab = false;
+        ShowNotificationTab = false;
+        ShowPluginsTab = false;
+        ShowHotkeysTab = false;
+        ShowStorageTab = false;
+        ShowAboutTab = false;
+    }
+
+    private Views.QualityCompareWindow? _qualityCompareWindow;
+
+    [RelayCommand]
+    private async Task OpenQualityCompareAsync()
+    {
+        if (_qualityCompareWindow is { IsLoaded: true })
+        {
+            if (_qualityCompareWindow.WindowState == WindowState.Minimized)
+                _qualityCompareWindow.WindowState = WindowState.Normal;
+            _qualityCompareWindow.Activate();
+            return;
+        }
+
+        // 等上一扇对比窗的 libmpv 在销毁句柄前彻底释放完毕，避免重开时撞上未退出的 D3D11 实例。
+        await Views.QualityCompareWindow.WaitPendingCleanupAsync();
+
+        var window = new Views.QualityCompareWindow(_runtime, ApplyQualityFromCompare)
+        {
+            Owner = Application.Current.MainWindow
+        };
+        window.Closed += (_, _) => _qualityCompareWindow = null;
+        _qualityCompareWindow = window;
+        window.Show();
+    }
+
+    private void ApplyQualityFromCompare(MpvQualityOptions quality)
+    {
+        _suppress = true;
+        EnableVsr = quality.EnableVsr;
+        EnableIntelVsr = quality.EnableIntelVsr;
+        EnableFsr = quality.EnableFsr;
+        EnableAnime4K = quality.EnableAnime4K;
+        EnableRtxHdr = quality.EnableRtxHdr;
+        EnableNis = quality.EnableNis;
+        EnableDeband = quality.EnableDeband;
+        _suppress = false;
+        ScheduleSave();
+    }
+
+    [RelayCommand]
     private void SelectAppearance()
     {
         ShowGeneralTab = false;
+        ShowWallpaperTab = false;
         ShowAppearanceTab = true;
         ShowNotificationTab = false;
         ShowPluginsTab = false;
@@ -640,6 +701,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     private void SelectNotification()
     {
         ShowGeneralTab = false;
+        ShowWallpaperTab = false;
         ShowAppearanceTab = false;
         ShowNotificationTab = true;
         ShowPluginsTab = false;
@@ -652,6 +714,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     private void SelectPlugins()
     {
         ShowGeneralTab = false;
+        ShowWallpaperTab = false;
         ShowAppearanceTab = false;
         ShowNotificationTab = false;
         ShowPluginsTab = true;
@@ -664,6 +727,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     private void SelectHotkeys()
     {
         ShowGeneralTab = false;
+        ShowWallpaperTab = false;
         ShowAppearanceTab = false;
         ShowNotificationTab = false;
         ShowPluginsTab = false;
@@ -676,6 +740,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     private void SelectStorage()
     {
         ShowGeneralTab = false;
+        ShowWallpaperTab = false;
         ShowAppearanceTab = false;
         ShowNotificationTab = false;
         ShowPluginsTab = false;
@@ -689,6 +754,7 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
     private void SelectAbout()
     {
         ShowGeneralTab = false;
+        ShowWallpaperTab = false;
         ShowAppearanceTab = false;
         ShowNotificationTab = false;
         ShowPluginsTab = false;
@@ -866,6 +932,8 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
 
         settings.EnableVsr = EnableVsr;
         settings.EnableIntelVsr = EnableIntelVsr;
+        settings.EnableFsr = EnableFsr;
+        settings.EnableAnime4K = EnableAnime4K;
         settings.EnableRtxHdr = EnableRtxHdr;
         settings.EnableNis = EnableNis;
         settings.EnableDeband = EnableDeband;
@@ -931,6 +999,8 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
 
         EnableVsr = settings.EnableVsr;
         EnableIntelVsr = settings.EnableIntelVsr;
+        EnableFsr = settings.EnableFsr;
+        EnableAnime4K = settings.EnableAnime4K;
         EnableRtxHdr = settings.EnableRtxHdr;
         EnableNis = settings.EnableNis;
         EnableDeband = settings.EnableDeband;
@@ -1217,6 +1287,8 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
         if (!_suppress && value)
         {
             if (EnableIntelVsr) EnableIntelVsr = false;
+            if (EnableFsr) EnableFsr = false;
+            if (EnableAnime4K) EnableAnime4K = false;
             if (EnableNis) EnableNis = false;
         }
         ScheduleSave();
@@ -1227,7 +1299,33 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
         if (!_suppress && value)
         {
             if (EnableVsr) EnableVsr = false;
+            if (EnableFsr) EnableFsr = false;
+            if (EnableAnime4K) EnableAnime4K = false;
             if (EnableRtxHdr) EnableRtxHdr = false;
+            if (EnableNis) EnableNis = false;
+        }
+        ScheduleSave();
+    }
+
+    partial void OnEnableFsrChanged(bool value)
+    {
+        if (!_suppress && value)
+        {
+            if (EnableVsr) EnableVsr = false;
+            if (EnableIntelVsr) EnableIntelVsr = false;
+            if (EnableAnime4K) EnableAnime4K = false;
+            if (EnableNis) EnableNis = false;
+        }
+        ScheduleSave();
+    }
+
+    partial void OnEnableAnime4KChanged(bool value)
+    {
+        if (!_suppress && value)
+        {
+            if (EnableVsr) EnableVsr = false;
+            if (EnableIntelVsr) EnableIntelVsr = false;
+            if (EnableFsr) EnableFsr = false;
             if (EnableNis) EnableNis = false;
         }
         ScheduleSave();
@@ -1245,6 +1343,8 @@ public partial class SettingsViewModel : ObservableObject, IRefreshable
         {
             if (EnableVsr) EnableVsr = false;
             if (EnableIntelVsr) EnableIntelVsr = false;
+            if (EnableFsr) EnableFsr = false;
+            if (EnableAnime4K) EnableAnime4K = false;
         }
         ScheduleSave();
     }
@@ -1512,7 +1612,7 @@ private void OnToastMonitorToggled()
             new("开机自动启动", "常规 · 系统", "随 Windows 登录自动启动", "自启 startup", SelectGeneral),
             new("任务栏缩略图显示封面", "常规 · 系统", "鼠标悬停任务栏图标时显示专辑封面", "封面 缩略图 taskbar", SelectGeneral),
             new("切歌通知与位置预览", "通知", "设置通知位置、悬停行为、停留时长、多显示器与即时预览", "灵动岛 气泡 toast 通知 动画 位置 悬停 多屏 预览", SelectNotification),
-            new("壁纸播放与画质增强", "常规 · 壁纸", "硬件解码、RTX/Intel 视频超分、SDR 转 HDR、NIS 锐化与画面去色带", "mpv libmpv rtx intel vsr hdr nis 锐化 去色带 deband 1080p 全屏 暂停", SelectGeneral),
+            new("壁纸播放与画质增强", "壁纸", "壁纸显示器、全屏暂停、RTX/Intel 视频超分、AMD FSR、Anime4K、SDR 转 HDR、NIS 锐化、画面去色带与画质对比", "mpv libmpv rtx intel amd fsr anime4k vsr hdr nis 锐化 去色带 deband 对比 1080p 全屏 暂停 壁纸 下载目录", SelectWallpaper),
             new("跟播与曲目识别", "常规 · 跟播与识别", "自动跟播、忽略浏览器 SMTC、匹配灵敏度与切歌过渡", "smtc 识别 阈值 灵敏度 浏览器 chrome edge firefox", SelectGeneral),
             new("仓库线路", "常规 · 网络", "切换插件与版本更新的仓库加速线路", "代理 镜像 github mirror 线路 加速", SelectGeneral),
             new("全局快捷键", "快捷键", "自定义播放控制、显隐歌词与壁纸暂停快捷键", "热键 hotkey 绑定 组合键", SelectHotkeys),

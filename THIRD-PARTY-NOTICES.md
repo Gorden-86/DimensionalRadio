@@ -17,6 +17,9 @@
 | [QRCoder](https://github.com/codebude/QRCoder) | 1.6.0 | MIT | B 站扫码登录二维码（官方插件） |
 | [Lyricify.Lyrics.Helper](https://github.com/WXRIW/Lyricify-Lyrics-Helper) | 0.2.1 | Apache-2.0 | 歌词搜索、LRC/QRC/KRC/TTML 解析（官方插件） |
 | [NAudio.Wasapi](https://github.com/naudio/NAudio) | 3.1.0 | MIT | 桌面频谱的回环采集（官方插件） |
+| [NVIDIA Image Scaling (`NVScaler.glsl`)](https://github.com/NVIDIAGameWorks/NVIDIAImageScaling) | 1.0 | MIT | 内置 NIS 锐化着色器 |
+| [AMD FidelityFX Super Resolution (`FSR.glsl`)](https://github.com/GPUOpen-Effects/FidelityFX-FSR) | 1.0 | MIT | 内置 AMD FSR 空间超分着色器（mpv 移植版） |
+| [Anime4K](https://github.com/bloc97/Anime4K) | 4.0.1 | MIT | 内置二次元动漫线条恢复与 2x 超分着色器 |
 
 MIT 与 Apache-2.0 都允许商用和闭源分发，要求保留版权与许可证声明。本项目在分发时随附本文件即满足署名要求。
 官方插件的直接依赖还有 Windows SDK / WinRT 绑定、Newtonsoft.Json、SharpZipLib、ZstdSharp 等，

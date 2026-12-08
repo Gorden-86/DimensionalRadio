@@ -10,7 +10,7 @@
     <AssemblyName>DimensionalRadio</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <!-- CI 发版只通过 AppVersion 覆盖主程序版本，避免全局 -p:Version 污染插件契约程序集版本 -->
     <Version Condition="'$(AppVersion)' != ''">$(AppVersion)</Version>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
@@ -41,8 +41,8 @@
     <None Include="Assets\palettes\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- 内置经典 ACGN 曲目识别包 -->
     <None Include="Assets\packs\*.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- NIS 锐化着色器（MIT，按需在设置中开启） -->
-    <None Include="Assets\shaders\NVScaler.glsl" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 画质增强着色器（NIS / AMD FSR / Anime4K，均为 MIT，按需在设置中开启） -->
+    <None Include="Assets\shaders\*.glsl" CopyToOutputDirectory="PreserveNewest" />
     <!-- 赞助赞赏码内置为 WPF 资源 -->
     <Resource Include="Assets\sponsor-qr.png" />
   </ItemGroup>

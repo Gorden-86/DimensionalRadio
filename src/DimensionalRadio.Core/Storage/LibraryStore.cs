@@ -45,7 +45,7 @@ public sealed class LibraryStore
             version = Convert.ToInt32(read.ExecuteScalar());
         }
 
-        if (version >= 2) return;
+        if (version >= 3) return;
 
         using var transaction = connection.BeginTransaction();
         var touched = 0;
@@ -55,7 +55,7 @@ public sealed class LibraryStore
         using (var mark = connection.CreateCommand())
         {
             mark.Transaction = transaction;
-            mark.CommandText = "PRAGMA user_version = 2;";
+            mark.CommandText = "PRAGMA user_version = 3;";
             mark.ExecuteNonQuery();
         }
 

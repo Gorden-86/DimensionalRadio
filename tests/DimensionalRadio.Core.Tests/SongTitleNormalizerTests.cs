@@ -60,6 +60,26 @@ public class SongTitleNormalizerTests
     }
 
     [Fact]
+    public void 英文副标题与括号内feat归一化为同一首歌()
+    {
+        var a = SongTitleNormalizer.Key("チェリーポップ (Cherry Pop)");
+        var b = SongTitleNormalizer.Key("チェリーポップ(feat. 初音ミク)");
+        var c = SongTitleNormalizer.Key("チェリーポップ (Cherry Pop) (feat. 初音ミク)");
+
+        Assert.Equal("チェリーポップ", a);
+        Assert.Equal(a, b);
+        Assert.Equal(a, c);
+    }
+
+    [Fact]
+    public void 歌手括号读音别名归一化为同一歌手()
+    {
+        Assert.Equal(
+            SongTitleNormalizer.ArtistKey("DECO*27 (デコ・ニーナ)"),
+            SongTitleNormalizer.ArtistKey("DECO*27"));
+    }
+
+    [Fact]
     public void 空标题不会炸()
     {
         Assert.Equal(string.Empty, SongTitleNormalizer.Key(null));

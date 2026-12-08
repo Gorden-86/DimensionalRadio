@@ -94,6 +94,9 @@ public partial class SettingsView : UserControl
             case nameof(SettingsViewModel.ShowGeneralTab) when _boundVm.ShowGeneralTab:
                 FadeSlideUp(GeneralTabRoot, GeneralTabSlide);
                 break;
+            case nameof(SettingsViewModel.ShowWallpaperTab) when _boundVm.ShowWallpaperTab:
+                FadeSlideUp(WallpaperTabRoot, WallpaperTabSlide);
+                break;
             case nameof(SettingsViewModel.ShowAppearanceTab) when _boundVm.ShowAppearanceTab:
                 FadeSlideUp(AppearanceTabRoot, AppearanceTabSlide);
                 break;

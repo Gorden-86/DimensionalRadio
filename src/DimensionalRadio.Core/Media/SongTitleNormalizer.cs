@@ -23,22 +23,22 @@ public static class SongTitleNormalizer
         "/", "、", ",", "，", "&", "×", "vs."
     ];
 
-    /// <summary>生成标题的比较键：去译名后缀、去 feat.、去标点空白、繁转简、转小写。</summary>
+    /// <summary>生成标题的比较键：去译名/副标题/feat 括号后缀、去括号外 feat.、去标点空白、繁转简、转小写。</summary>
     public static string Key(string? title)
     {
         if (string.IsNullOrWhiteSpace(title)) return string.Empty;
 
         var text = ToHalfWidth(title).Trim();
-        text = StripTranslationSuffix(text);
-        text = StripTrailingFeaturing(text);
+        text = StripTitleSuffixes(text);
         return ChineseText.ToSimplified(Compact(text));
     }
 
-    /// <summary>生成歌手的比较键：只留主歌手，同样做繁简归一。</summary>
+    /// <summary>生成歌手的比较键：只留主歌手、去末尾括号别名/读音，同样做繁简归一。</summary>
     public static string ArtistKey(string? artist)
     {
         var primary = SplitArtists(artist).FirstOrDefault() ?? string.Empty;
-        return ChineseText.ToSimplified(Compact(ToHalfWidth(primary)));
+        primary = StripTrailingParentheticalAliases(ToHalfWidth(primary).Trim());
+        return ChineseText.ToSimplified(Compact(primary));
     }
 
     /// <summary>启动时调一次，把繁简词典读进内存。</summary>
@@ -95,13 +95,54 @@ public static class SongTitleNormalizer
     private static string ToHalfWidth(string text) => text.Normalize(NormalizationForm.FormKC);
 
     /// <summary>
-    /// 去掉末尾「（中文译名）」。括号里出现版本词就不动，否则 "God knows...（现场版）" 会被洗成另一首歌。
+    /// 循环剥离标题末尾的括号副标题/译名/feat 与括号外 feat.。
+    /// 括号内含版本词（现场/伴奏/Remix 等）时保留，前缀为空时不动。
     /// </summary>
-    private static string StripTranslationSuffix(string text)
+    private static string StripTitleSuffixes(string text)
     {
-        var match = TranslationSuffix.Match(text);
-        if (!match.Success || VersionWord.IsMatch(match.Value)) return text;
-        return text[..match.Index].TrimEnd();
+        while (text.Length > 0)
+        {
+            var next = StripTrailingFeaturing(text);
+            if (next.Length != text.Length && next.Length > 0)
+            {
+                text = next;
+                continue;
+            }
+
+            var match = TrailingBracketSuffix.Match(text);
+            if (!match.Success) break;
+
+            var prefix = text[..match.Index].TrimEnd();
+            if (prefix.Length == 0) break;
+
+            var inner = match.Groups["inner"].Value.Trim();
+            if (BracketFeaturing.IsMatch(inner) || !VersionWord.IsMatch(inner))
+            {
+                text = prefix;
+                continue;
+            }
+
+            break;
+        }
+
+        return text;
+    }
+
+    /// <summary>去掉歌手名末尾的括号别名/假名读音（如 "DECO*27 (デコ・ニーナ)" → "DECO*27"）。</summary>
+    private static string StripTrailingParentheticalAliases(string text)
+    {
+        while (text.Length > 0)
+        {
+            var match = TrailingBracketSuffix.Match(text);
+            if (!match.Success) break;
+
+            var prefix = text[..match.Index].TrimEnd();
+            if (prefix.Length == 0) break;
+
+            text = prefix;
+        }
+
+        return text;
     }
 
     private static string StripTrailingFeaturing(string text)
@@ -110,18 +151,23 @@ public static class SongTitleNormalizer
         return match.Success ? text[..match.Index].TrimEnd() : text;
     }
 
-    // 末尾括号里至少含一个汉字，才当成译名。括号内的版本词单独判断，见 VersionWord。
-    private static readonly Regex TranslationSuffix = new(
-        @"\s*[（(][^（）()]*\p{IsCJKUnifiedIdeographs}[^（）()]*[）)]\s*$",
+    // 末尾括号片段：支持 () / （） / [] / 【】，匹配非嵌套括号。
+    private static readonly Regex TrailingBracketSuffix = new(
+        @"\s*(?:[（(](?<inner>[^（）()]+)[）)]|[\[【](?<inner>[^\[\]【】]+)[\]】])\s*$",
         RegexOptions.Compiled);
 
-    // 这些词说明括号里是版本或演出信息，不是译名。
+    // 括号内以 feat./ft./featuring/with/prod./cv. 开头，一律按合作标注剥离。
+    private static readonly Regex BracketFeaturing = new(
+        @"^(?:feat\.?|ft\.?|featuring|with|prod\.?|cv\.?)(?:\s|$|:)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    // 这些词说明括号里是版本或演出信息，不是译名或副标题，需要保留。
     private static readonly Regex VersionWord = new(
-        @"现场|現場|伴奏|翻唱|混音|重制|重製|倍速|片段|前奏|live|remix|cover|acoustic|instrumental|inst\b|off vocal|tv size|short",
+        @"现场|現場|伴奏|翻唱|混音|重制|重製|倍速|片段|前奏|钢琴|鋼琴|live|remix|cover|acoustic|instrumental|inst\b|off vocal|tv size|short|piano|ver\.|version|\bmix\b|\bedit\b|arrange",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     // 括号外的 feat.：从右往左找最后一个，保证 "A feat. B" 整段砍掉。
     private static readonly Regex TrailingFeaturing = new(
-        @"\s+(?:feat\.|ft\.)\s+[^()（）]*$",
+        @"\s+(?:feat\.?|ft\.?|featuring)\s+[^()（）\[\]【】]*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 }

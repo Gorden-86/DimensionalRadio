@@ -56,6 +56,7 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
     {
         _runtime = runtime;
         _host = host;
+        _runtime.StateChanged += OnRuntimeStateChanged;
 
         _nameSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _nameSaveTimer.Tick += (_, _) =>
@@ -82,7 +83,6 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         host.Changed += () => HasVideoSource = _host.VideoSources.Count > 0;
     }
 
-    public IReadOnlyList<SceneResourceType> ResourceTypes { get; } = Enum.GetValues<SceneResourceType>();
 
     [ObservableProperty] private bool _hasVideoSource;
 
@@ -121,7 +121,6 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
     [ObservableProperty] private ObservableCollection<Scene> _scenes = [];
     [ObservableProperty] private Scene? _selectedScene;
     [ObservableProperty] private ObservableCollection<TrackChoice> _choices = [];
-    [ObservableProperty] private string _newSceneName = string.Empty;
     [ObservableProperty] private string _editSceneName = string.Empty;
     [ObservableProperty] private string _editScenePath = string.Empty;
     [ObservableProperty] private SceneResourceType _editSceneType = SceneResourceType.Video;
@@ -278,24 +277,9 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
             return;
         }
 
-        var typed = NewSceneName.Trim();
-        string name;
-        if (typed.Length > 0)
-        {
-            if (Scenes.Any(s => string.Equals(s.Name.Trim(), typed, StringComparison.OrdinalIgnoreCase)))
-            {
-                ShowFeedback($"已存在名为「{typed}」的场景，请换一个名称");
-                return;
-            }
-            name = typed;
-        }
-        else
-        {
-            name = NextAvailableSceneName();
-        }
+        var name = NextAvailableSceneName();
         var id = _runtime.Library.CreateScene(SelectedWork.Work.Id, name, string.Empty, SceneResourceType.Video, isDefault: Scenes.Count == 0);
 
-        NewSceneName = string.Empty;
         var workId = SelectedWork.Work.Id;
         Refresh();
         FocusWork(workId);
@@ -360,14 +344,55 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
         ShowFeedback("场景已删除");
     }
 
+    [ObservableProperty] private int? _previewingSceneId;
+
+    public bool IsCurrentScenePreviewing => SelectedScene is not null && PreviewingSceneId == SelectedScene.Id;
+
+    public string DesktopPreviewButtonText => IsCurrentScenePreviewing ? "退出预览" : "桌面预览";
+
+    partial void OnPreviewingSceneIdChanged(int? value)
+    {
+        OnPropertyChanged(nameof(IsCurrentScenePreviewing));
+        OnPropertyChanged(nameof(DesktopPreviewButtonText));
+    }
+
+    private void OnRuntimeStateChanged(object? sender, RadioState state)
+    {
+        if (PreviewingSceneId is int id && state.CurrentScene?.Id != id)
+        {
+            Application.Current?.Dispatcher.InvokeAsync(() =>
+            {
+                if (PreviewingSceneId == id && _runtime.State.CurrentScene?.Id != id)
+                    PreviewingSceneId = null;
+            });
+        }
+    }
+
     [RelayCommand]
     private async Task ApplySceneAsync()
     {
         if (SelectedScene is null) return;
+
+        if (IsCurrentScenePreviewing)
+        {
+            await _runtime.ExitScenePreviewAsync();
+            PreviewingSceneId = null;
+            ShowFeedback("已退出桌面预览");
+            return;
+        }
+
         if (!TrySaveCurrentScene(showSavedToast: false)) return;
 
         var error = await _runtime.ApplySceneAsync(SelectedScene.Id);
-        ShowFeedback(error ?? $"已保存并切换到「{SelectedScene.Name}」");
+        if (error is null)
+        {
+            PreviewingSceneId = SelectedScene.Id;
+            ShowFeedback($"正在桌面预览「{SelectedScene.Name}」");
+        }
+        else
+        {
+            ShowFeedback(error);
+        }
     }
 
     [RelayCommand]
@@ -664,6 +689,8 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
                     .Select(track => new TrackChoice(track, linked.Contains(track.Id), OnSceneFieldChanged)));
 
             LoadScenePreview(value, forceRefreshThumb: false);
+            OnPropertyChanged(nameof(IsCurrentScenePreviewing));
+            OnPropertyChanged(nameof(DesktopPreviewButtonText));
         }
         finally
         {
@@ -747,7 +774,8 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
                 else if (scene.ResourceType == SceneResourceType.Video)
                 {
                     var thumbPath = Path.Combine(AppPaths.ThumbnailDirectory, $"scene-{scene.Id}.jpg");
-                    if (!forceRefreshThumb && File.Exists(thumbPath))
+                    if (!forceRefreshThumb && File.Exists(thumbPath)
+                        && File.GetLastWriteTimeUtc(thumbPath) >= File.GetLastWriteTimeUtc(path))
                     {
                         image = LoadBitmapImage(thumbPath, 480);
                     }
@@ -936,7 +964,7 @@ public partial class LibraryViewModel : ObservableObject, IRefreshable
             var videoDir = _runtime.Settings.VideoDirectory;
             var result = await Task.Run(() => WorkPackService.ImportPack(_runtime.Library, path, videoDir, overwriteConflicts));
             Refresh();
-            if (result.ScenesOverwritten > 0 && SelectedScene is not null)
+            if (SelectedScene is not null)
                 LoadScenePreview(SelectedScene, forceRefreshThumb: true);
             _ = _runtime.RefreshAsync();
             ShowImportSummary(result);

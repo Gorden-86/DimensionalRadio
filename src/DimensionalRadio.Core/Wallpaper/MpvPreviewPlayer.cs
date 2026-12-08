@@ -13,6 +13,10 @@ public sealed class MpvPreviewPlayer : IDisposable
 
     private readonly string _dllPath;
     private readonly MpvQualityOptions _quality;
+    private readonly bool _loop;
+    private readonly string _logFileName;
+    private readonly bool _startPaused;
+    private readonly double _startPosition;
     private readonly object _gate = new();
 
     private MpvInterop? _mpv;
@@ -24,10 +28,23 @@ public sealed class MpvPreviewPlayer : IDisposable
     private bool _muted;
     private double _speed;
 
-    public MpvPreviewPlayer(string dllPath, double volume = 70, bool muted = false, double speed = 1, MpvQualityOptions? quality = null)
+    public MpvPreviewPlayer(
+        string dllPath,
+        double volume = 70,
+        bool muted = false,
+        double speed = 1,
+        MpvQualityOptions? quality = null,
+        bool loop = false,
+        string logFileName = "mpv-preview.log",
+        bool startPaused = false,
+        double startPosition = 0)
     {
         _dllPath = dllPath;
         _quality = quality ?? new MpvQualityOptions(false, false, false);
+        _loop = loop;
+        _logFileName = string.IsNullOrWhiteSpace(logFileName) ? "mpv-preview.log" : logFileName;
+        _startPaused = startPaused;
+        _startPosition = startPosition > 0 ? startPosition : 0;
         _volume = Math.Clamp(volume, 0, 100);
         _muted = muted;
         _speed = speed is >= 0.25 and <= 4 ? speed : 1;
@@ -60,7 +77,9 @@ public sealed class MpvPreviewPlayer : IDisposable
             interop.SetOption("volume", _volume.ToString("0"));
             interop.SetOption("mute", _muted ? "yes" : "no");
             interop.SetOption("speed", _speed.ToString("0.##"));
-            interop.SetOption("loop-file", "no");
+            interop.SetOption("loop-file", _loop ? "inf" : "no");
+            if (_startPaused) interop.SetOption("pause", "yes");
+            if (_startPosition > 0.05) interop.SetOption("start", _startPosition.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
             interop.SetOption("osc", "no");
             interop.SetOption("osd-level", "0");
             interop.SetOption("input-default-bindings", "no");
@@ -85,7 +104,7 @@ public sealed class MpvPreviewPlayer : IDisposable
 
             MpvWallpaperProvider.ApplyQualityOptions(interop, _quality, "预览");
 
-            var logFile = Path.Combine(AppPaths.LogDirectory, "mpv-preview.log");
+            var logFile = Path.Combine(AppPaths.LogDirectory, _logFileName);
             interop.SetOption("log-file", logFile);
 
             if (!interop.Initialize())

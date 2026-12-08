@@ -167,7 +167,11 @@ public sealed class RadioRuntime : IDisposable
                     if (++_progressTicks % 3 == 0) CalibrateProgress();
 
                     // 每两拍（约 1 秒）检查一次前台是否进入/退出全屏应用，自动暂停或恢复壁纸。
-                    if (_progressTicks % 2 == 0) CheckFullscreenPause();
+                    if (_progressTicks % 2 == 0)
+                    {
+                        CheckFullscreenPause();
+                        CheckPreviewFinished();
+                    }
 
                     PumpProgress();
                 }
@@ -621,6 +625,31 @@ public sealed class RadioRuntime : IDisposable
     /// 换壁纸并更新状态。返回 null 表示成功，否则是给用户看的错误消息。
     /// 手动切换不计冷却，但会重置冷却起点，避免紧接着又自动切走。
     /// </summary>
+    private double _previewLastPos = -1;
+
+    /// <summary>手动桌面预览的视频播完一遍后自动退出预览恢复桌面（静态图片不自动退出）。</summary>
+    private void CheckPreviewFinished()
+    {
+        if (!_manualOverride) return;
+        var scene = _state.CurrentScene;
+        if (scene is null || scene.ResourceType != SceneResourceType.Video) return;
+
+        var pos = _wallpaper.ReadPositionSeconds();
+        var dur = _wallpaper.ReadDurationSeconds();
+        if (pos is not double p || dur is not double d || d <= 1.0) return;
+
+        var reachedEnd = p >= d - 0.35 || (_previewLastPos > d - 2.0 && p < 1.0);
+        if (reachedEnd)
+        {
+            _manualOverride = false;
+            _previewLastPos = -1;
+            _ = ExitScenePreviewAsync();
+            return;
+        }
+
+        _previewLastPos = p;
+    }
+
     public async Task<string?> ApplySceneAsync(int sceneId)
     {
         var scene = _store.GetScene(sceneId);
@@ -642,10 +671,28 @@ public sealed class RadioRuntime : IDisposable
             UpdatedAt = DateTimeOffset.Now
         });
 
-        // 手动贴上去的场景别让下一拍调度顺手关掉，等切歌再交还给自动调度。
+        // 手动贴上去的场景别让下一拍调度顺手关掉，等播完或切歌再交还给自动调度。
+        _previewLastPos = -1;
         _manualOverride = true;
 
         return null;
+    }
+
+    /// <summary>退出场景库手动桌面预览，关闭当前壁纸并交还给自动调度。</summary>
+    public async Task ExitScenePreviewAsync()
+    {
+        _manualOverride = false;
+        _previewLastPos = -1;
+        _syncedPlaying = null;
+        await _wallpaper.CloseAsync();
+
+        Publish(_state with
+        {
+            CurrentScene = null,
+            WallpaperError = null,
+            DecisionReason = "已退出桌面预览",
+            UpdatedAt = DateTimeOffset.Now
+        });
     }
 
     /// <summary>
@@ -920,7 +967,7 @@ public sealed class RadioRuntime : IDisposable
 
             if (!playback.HasSession || string.IsNullOrWhiteSpace(playback.Title))
             {
-                PublishDisconnected();
+                await PublishDisconnectedAsync();
                 return;
             }
 
@@ -1046,8 +1093,8 @@ public sealed class RadioRuntime : IDisposable
         }
     }
 
-    /// <summary>没有会话：保留桌面现状，只把"没在播放"这件事说清楚。</summary>
-    private void PublishDisconnected()
+    /// <summary>没有媒体会话：自动跟播产生的壁纸随之关闭恢复系统桌面；场景库手动预览则保留到用户点退出。</summary>
+    private async Task PublishDisconnectedAsync()
     {
         if (State.Playback.HasSession)
         {
@@ -1058,13 +1105,21 @@ public sealed class RadioRuntime : IDisposable
         _currentTrack = null;
         _match = MatchResult.Unmatched;
 
+        var currentScene = _state.CurrentScene;
+        if (currentScene is not null && !_manualOverride && _settings.Current.AutoSwitchEnabled)
+        {
+            await CloseWallpaperAsync();
+            currentScene = null;
+            _syncedPlaying = null;
+        }
+
         var reason = _monitoring ? "当前没有正在播放的媒体" : "尚未开始监听";
         Publish(new RadioState(
             PlaybackSnapshot.None,
             null,
             null,
             MatchResult.Unmatched,
-            _state.CurrentScene,
+            currentScene,
             null,
             reason,
             null,

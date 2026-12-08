@@ -288,16 +288,9 @@
                                 </ListBox.ItemTemplate>
                             </ListBox>
 
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBox Width="136" Style="{StaticResource InputBox}" Tag="新场景名…"
-                                         Text="{Binding NewSceneName, UpdateSourceTrigger=PropertyChanged}">
-                                    <TextBox.InputBindings>
-                                        <KeyBinding Key="Enter" Command="{Binding CreateSceneCommand}" />
-                                    </TextBox.InputBindings>
-                                </TextBox>
-                                <Button Content="新建场景" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Padding="12,8"
-                                        Command="{Binding CreateSceneCommand}" />
-                            </StackPanel>
+                            <Button Grid.Column="1" Content="+ 新建场景" Style="{StaticResource GhostButton}"
+                                    Margin="12,0,0,0" Padding="12,7" VerticalAlignment="Center"
+                                    Command="{Binding CreateSceneCommand}" />
                         </Grid>
                     </Border>
 
@@ -377,29 +370,20 @@
 
                                     <!-- 右侧精简核心控制区 -->
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                        <!-- 第 1 行：场景名 + 画面类型 -->
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="10" />
-                                                <ColumnDefinition Width="118" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBox Style="{StaticResource InputBox}" Tag="场景名称…"
-                                                     Text="{Binding EditSceneName, UpdateSourceTrigger=PropertyChanged}" />
-                                            <ComboBox Grid.Column="2" Style="{StaticResource Dropdown}"
-                                                      ItemsSource="{Binding ResourceTypes}"
-                                                      SelectedItem="{Binding EditSceneType}" />
-                                        </Grid>
+                                        <!-- 第 1 行：场景名 -->
+                                        <TextBox Style="{StaticResource InputBox}" Tag="场景名称…"
+                                                 Text="{Binding EditSceneName, UpdateSourceTrigger=PropertyChanged}" />
 
-                                        <!-- 第 2 行：核心操作（应用到桌面 + 选片/选文件） -->
+                                        <!-- 第 2 行：素材选择与桌面预览 -->
                                         <WrapPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                            <Button Content="应用到桌面" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6"
-                                                    Padding="14,7" Command="{Binding ApplySceneCommand}" IsEnabled="{Binding HasResource}" />
-                                            <Button Content="从视频源选片" Style="{StaticResource GhostButton}" Margin="0,0,8,6"
-                                                    Padding="12,7" Command="{Binding OpenBiliPickerCommand}"
+                                            <Button Content="从视频源选片" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6"
+                                                    Padding="14,7" Command="{Binding OpenBiliPickerCommand}"
                                                     Visibility="{Binding HasVideoSource, Converter={StaticResource BoolToVisibility}}" />
                                             <Button Content="本地文件" Style="{StaticResource GhostButton}" Margin="0,0,8,6"
                                                     Padding="12,7" Command="{Binding BrowseResourceCommand}" />
+                                            <Button Content="{Binding DesktopPreviewButtonText}" Style="{StaticResource GhostButton}" Margin="0,0,8,6"
+                                                    Padding="12,7" Command="{Binding ApplySceneCommand}" IsEnabled="{Binding HasResource}"
+                                                    ToolTip="临时在桌面预览此场景，再次点击退出预览" />
                                         </WrapPanel>
 
                                         <!-- 第 3 行：自动保存开关 + 次要动作（口令 / 打包 / 删除） -->
